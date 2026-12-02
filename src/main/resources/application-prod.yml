@@ -1,0 +1,32 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: "${DB_URL}"
+    username: "${DB_USER}"
+    password: "${DB_PASSWORD}"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: INFO
+    com.xucheng: INFO
+
+xucheng:
+  worker:
+    enabled: true
+  demo:
+    allow-fault-injection: false
+    webhook:
+      url: "${WEBHOOK_URL:}"
+      secret: "${WEBHOOK_SECRET:change-me-in-production}"
+      max-attempts: 5

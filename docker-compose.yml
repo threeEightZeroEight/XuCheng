@@ -22,5 +22,20 @@ services:
     volumes:
       - xucheng-mysql-data:/var/lib/mysql
 
+  app:
+    build: .
+    container_name: xucheng-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      DB_URL: "jdbc:mysql://mysql:3306/xucheng?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
+      DB_USER: xucheng
+      DB_PASSWORD: xucheng
+    ports:
+      - "8080:8080"
+
 volumes:
   xucheng-mysql-data:

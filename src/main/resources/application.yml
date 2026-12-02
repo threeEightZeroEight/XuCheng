@@ -6,9 +6,9 @@ spring:
   application:
     name: xucheng
   datasource:
-    url: jdbc:mysql://localhost:3306/xucheng?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
-    username: xucheng
-    password: xucheng
+    url: "${DB_URL:jdbc:mysql://localhost:3306/xucheng?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}"
+    username: "${DB_USER:xucheng}"
+    password: "${DB_PASSWORD:xucheng}"
     hikari:
       maximum-pool-size: 12
       minimum-idle: 2

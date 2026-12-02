@@ -63,6 +63,29 @@ mvn spring-boot:run
 mvn spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
+### 3.1 用 Docker 一键启动（含应用镜像）
+
+```bash
+docker compose up --build -d      # 构建应用镜像并启动 mysql + app
+docker compose logs -f app        # 查看应用日志
+docker compose down               # 停止并移除容器（数据卷保留）
+```
+
+应用容器以 `local` profile 启动并连接 compose 内的 `mysql` 服务，启动后访问 <http://localhost:8080/>。
+
+### 3.2 环境变量与 Profile
+
+数据源通过环境变量注入，默认值适配本地开发：
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `DB_URL` | `jdbc:mysql://localhost:3306/xucheng?...` | JDBC 连接串 |
+| `DB_USER` | `xucheng` | 数据库用户 |
+| `DB_PASSWORD` | `xucheng` | 数据库密码 |
+
+- 默认 / `local`：开发与演示，`local` 额外开启故障注入与演示端点。
+- `prod`：生产模板（`application-prod.yml`），需显式提供 `DB_URL/DB_USER/DB_PASSWORD`，关闭故障注入、收敛 Actuator、仅保留 INFO 日志。
+
 ## 4. 提交、查询、取消任务
 
 创建任务需要 `Idempotency-Key` 请求头（调用方生成的稳定唯一键）：
