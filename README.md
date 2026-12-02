@@ -147,11 +147,11 @@ curl -X POST http://localhost:8080/api/v1/tasks/{taskId}/cancel  # 取消
 真实“杀进程重启”演示：
 
 ```bash
-# 1) 提交一个慢任务（例如 delayMs 较大）
-# 2) 直接杀掉应用进程（Ctrl+C 或 kill）
-# 3) 重新启动应用
-# 4) 观察该任务：租约过期后由恢复器重新排队并继续，已完成步骤不会重跑
+# 一键脚本：自动起应用 -> 提交慢任务 -> kill 进程 -> 重启 -> 观察恢复
+DB_URL='jdbc:mysql://localhost:3306/xucheng?...' ./scripts/restart-recovery.sh
 ```
+
+脚本会把应用以较短的 `lease-duration`（默认 `6s`）启动，提交一个在 `collect_sources` 步骤延迟的任务，等它进入 `RUNNING` 后 `kill -9` 应用，再重启并轮询至终态。事件流中可见 `LEASE_EXPIRED`，任务被重新认领并继续执行。
 
 恢复器扫描租约过期的 `RUNNING` 任务：尝试次数未用尽则退避后重新排队（`RETRY_WAIT`），否则置 `FAILED`；事件流里可见 `LEASE_EXPIRED`。
 

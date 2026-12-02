@@ -17,10 +17,12 @@ import com.xucheng.handler.TaskHandlerRegistry;
 import com.xucheng.persistence.TaskRepository;
 import com.xucheng.persistence.TaskStepRepository;
 import com.xucheng.support.JsonSupport;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -39,14 +41,17 @@ public class TaskExecutionEngine {
     private final TaskStepRepository stepRepository;
     private final TaskExecutionService executionService;
     private final JsonSupport json;
+    private final MeterRegistry meterRegistry;
 
     public TaskExecutionEngine(TaskHandlerRegistry handlerRegistry, TaskRepository taskRepository,
-            TaskStepRepository stepRepository, TaskExecutionService executionService, JsonSupport json) {
+            TaskStepRepository stepRepository, TaskExecutionService executionService, JsonSupport json,
+            MeterRegistry meterRegistry) {
         this.handlerRegistry = handlerRegistry;
         this.taskRepository = taskRepository;
         this.stepRepository = stepRepository;
         this.executionService = executionService;
         this.json = json;
+        this.meterRegistry = meterRegistry;
     }
 
     public void execute(ClaimedTask claimed) {
@@ -98,20 +103,25 @@ public class TaskExecutionEngine {
             }
 
             StepResult result;
+            long startNanos = System.nanoTime();
             try {
                 result = handler.executeStep(stepKey, ctx);
             } catch (TaskExecutionException e) {
+                recordStepTimer(stepKey, "failed", startNanos);
                 handleStepFailure(claimed, task, stepKey, e.getErrorCode(), safe(e.getMessage()), e.isRetryable());
                 return;
             } catch (SimulatedCrashException crash) {
+                recordStepTimer(stepKey, "crash", startNanos);
                 log.warn("Simulated crash after step {} of task {}", stepKey, task.id());
                 executionService.abandonForCrash(claimed, stepKey);
                 return;
             } catch (RuntimeException unexpected) {
+                recordStepTimer(stepKey, "error", startNanos);
                 log.error("Unexpected error in step {} of task {}", stepKey, task.id(), unexpected);
                 handleStepFailure(claimed, task, stepKey, ErrorCode.WORKER_ERROR.code(), safe(unexpected.getMessage()), true);
                 return;
             }
+            recordStepTimer(stepKey, "success", startNanos);
 
             String outputJson = json.toJson(result.output());
             ctx.putOutput(stepKey, result.output());
@@ -167,6 +177,11 @@ public class TaskExecutionEngine {
             return true;
         }
         return false;
+    }
+
+    private void recordStepTimer(String stepKey, String status, long startNanos) {
+        meterRegistry.timer("xucheng.step.duration", "step", stepKey, "status", status)
+                .record(System.nanoTime() - startNanos, TimeUnit.NANOSECONDS);
     }
 
     private void applyDelay(DemoOptions demo, String stepKey) {
