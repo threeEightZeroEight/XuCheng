@@ -134,7 +134,10 @@ curl 'http://localhost:8080/api/v1/tasks?status=RUNNING&limit=20' # 列表，游
 curl http://localhost:8080/api/v1/tasks/{taskId}/events          # 运行事件（倒序）
 curl http://localhost:8080/api/v1/tasks/{taskId}/steps           # 步骤检查点
 curl -X POST http://localhost:8080/api/v1/tasks/{taskId}/cancel  # 取消
+curl -X POST http://localhost:8080/api/v1/tasks/{taskId}/retry   # 手动重试（FAILED/CANCELLED）
 ```
+
+手动重试会基于原任务的输入创建一条**新任务**，通过 `parentTaskId` 关联原任务并保留其失败记录（不覆盖历史）；若已有进行中的重试子任务则直接返回该子任务。
 
 统一错误格式：
 
@@ -319,7 +322,7 @@ com.xucheng
 
 后续可做：
 
-- 手动重试：创建新任务并关联 `parent_task_id`，保留原始失败证据；
+
 - 多队列/优先级与按任务类型的并发配额；
 - Redis/Kafka 作为投递加速层（数据库仍为权威状态）；
 - 真实模型处理器作为适配层插件（不改变核心引擎）；

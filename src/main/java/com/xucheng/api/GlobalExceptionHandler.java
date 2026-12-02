@@ -4,6 +4,7 @@ import com.xucheng.api.dto.ApiError;
 import com.xucheng.application.exception.IdempotencyConflictException;
 import com.xucheng.application.exception.InvalidTaskRequestException;
 import com.xucheng.application.exception.TaskNotFoundException;
+import com.xucheng.application.exception.TaskNotRetryableException;
 import com.xucheng.domain.ErrorCode;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -45,6 +46,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(TaskNotFoundException.class)
     public ResponseEntity<ApiError> handleNotFound(TaskNotFoundException e) {
         return error(HttpStatus.NOT_FOUND, ErrorCode.TASK_NOT_FOUND, e.getMessage());
+    }
+
+    @ExceptionHandler(TaskNotRetryableException.class)
+    public ResponseEntity<ApiError> handleNotRetryable(TaskNotRetryableException e) {
+        return error(HttpStatus.CONFLICT, ErrorCode.TASK_NOT_RETRYABLE, e.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

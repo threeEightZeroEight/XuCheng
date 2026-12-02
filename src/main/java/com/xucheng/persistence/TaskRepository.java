@@ -53,6 +53,13 @@ public class TaskRepository {
         return rows.stream().findFirst();
     }
 
+    public Optional<TaskRecord> findLatestByParent(String parentTaskId) {
+        List<TaskRecord> rows = jdbc.query("SELECT " + COLUMNS + " FROM tasks WHERE parent_task_id = ? "
+                        + "ORDER BY created_at DESC, id DESC LIMIT 1",
+                ROW_MAPPER, parentTaskId);
+        return rows.stream().findFirst();
+    }
+
     public List<TaskRecord> lockClaimableBatch(int limit) {
         return jdbc.query("SELECT " + COLUMNS + " FROM tasks "
                         + "WHERE status IN ('QUEUED','RETRY_WAIT') AND available_at <= NOW(6) "

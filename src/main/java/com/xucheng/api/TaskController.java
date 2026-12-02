@@ -9,6 +9,7 @@ import com.xucheng.api.dto.TaskResponse;
 import com.xucheng.api.dto.TaskSummary;
 import com.xucheng.application.TaskCancellationService;
 import com.xucheng.application.TaskQueryService;
+import com.xucheng.application.TaskRetryService;
 import com.xucheng.application.TaskSubmissionService;
 import com.xucheng.application.dto.CreateTaskCommand;
 import com.xucheng.application.dto.EventPage;
@@ -39,13 +40,15 @@ public class TaskController {
     private final TaskSubmissionService submissionService;
     private final TaskQueryService queryService;
     private final TaskCancellationService cancellationService;
+    private final TaskRetryService retryService;
     private final JsonSupport json;
 
     public TaskController(TaskSubmissionService submissionService, TaskQueryService queryService,
-            TaskCancellationService cancellationService, JsonSupport json) {
+            TaskCancellationService cancellationService, TaskRetryService retryService, JsonSupport json) {
         this.submissionService = submissionService;
         this.queryService = queryService;
         this.cancellationService = cancellationService;
+        this.retryService = retryService;
         this.json = json;
     }
 
@@ -90,6 +93,14 @@ public class TaskController {
     @PostMapping("/{taskId}/cancel")
     public TaskResponse cancel(@PathVariable String taskId) {
         return toResponse(cancellationService.cancel(taskId));
+    }
+
+    @PostMapping("/{taskId}/retry")
+    public ResponseEntity<TaskResponse> retry(@PathVariable String taskId) {
+        SubmitResult result = retryService.retry(taskId);
+        return result.created()
+                ? ResponseEntity.status(HttpStatus.ACCEPTED).body(toResponse(result.task()))
+                : ResponseEntity.ok(toResponse(result.task()));
     }
 
     @GetMapping("/{taskId}/events")

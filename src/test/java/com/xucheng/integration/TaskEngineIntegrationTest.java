@@ -2,6 +2,7 @@ package com.xucheng.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.xucheng.application.RetryPolicy;
 import com.xucheng.application.TaskClaimService;
 import com.xucheng.application.TaskQueryService;
+import com.xucheng.application.TaskRetryService;
 import com.xucheng.application.TaskSubmissionService;
 import com.xucheng.application.dto.CreateTaskCommand;
 import com.xucheng.application.dto.SubmitResult;
@@ -96,6 +98,8 @@ class TaskEngineIntegrationTest {
 
     @Autowired
     private TaskSubmissionService submissionService;
+    @Autowired
+    private TaskRetryService retryService;
     @Autowired
     private TaskClaimService claimService;
     @Autowired
@@ -360,6 +364,39 @@ class TaskEngineIntegrationTest {
 
         String status = jdbc.queryForObject("SELECT status FROM outbox_events WHERE id = ?", String.class, outboxId);
         assertEquals("SENT", status);
+    }
+
+    @Test
+    void manualRetryCreatesChildAndPreservesOriginal() {
+        String key = "retry-" + UUID.randomUUID();
+        CreateTaskCommand command = new CreateTaskCommand("research_report",
+                Map.of("topic", "重试演示", "sections", List.of("现状")),
+                3, 5, Map.of("step", "save_report", "failPermanent", true), key, "local");
+        SubmitResult submitted = submissionService.submit(command);
+        ClaimedTask claimed = claimService.claim("worker-a", 5).get(0);
+        engine.execute(claimed);
+
+        TaskRecord original = queryService.get(submitted.task().id());
+        assertEquals(TaskStatus.FAILED, original.status());
+
+        SubmitResult retry = retryService.retry(original.id());
+        assertTrue(retry.created());
+        assertNotEquals(original.id(), retry.task().id());
+        assertEquals(original.id(), retry.task().parentTaskId());
+        assertEquals(TaskStatus.QUEUED, retry.task().status());
+        assertEquals(TaskStatus.FAILED, queryService.get(original.id()).status(),
+                "the original failure evidence must be preserved");
+
+        SubmitResult again = retryService.retry(original.id());
+        assertFalse(again.created(), "retrying while a child is active returns the existing child");
+        assertEquals(retry.task().id(), again.task().id());
+
+        ClaimedTask child = claimService.claim("worker-b", 10).stream()
+                .filter(c -> c.task().id().equals(retry.task().id()))
+                .findFirst().orElseThrow();
+        engine.execute(child);
+        assertEquals(TaskStatus.SUCCEEDED, queryService.get(retry.task().id()).status(),
+                "the retried child drops demo fault flags and can succeed");
     }
 
     private long countReports() {

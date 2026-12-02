@@ -166,4 +166,27 @@ class TaskApiContractTest {
                 .andExpect(jsonPath("$.items").isArray())
                 .andExpect(jsonPath("$.items[0].taskId").exists());
     }
+
+    @Test
+    void retryNonTerminalTaskConflicts() throws Exception {
+        MvcResult created = mockMvc.perform(post("/api/v1/tasks")
+                        .header("Idempotency-Key", "api-retry-" + UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        String taskId = objectMapper.readTree(created.getResponse().getContentAsString())
+                .get("taskId").asText();
+
+        mockMvc.perform(post("/api/v1/tasks/" + taskId + "/retry"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("TASK_NOT_RETRYABLE"));
+    }
+
+    @Test
+    void retryUnknownTaskReturns404() throws Exception {
+        mockMvc.perform(post("/api/v1/tasks/does-not-exist/retry"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("TASK_NOT_FOUND"));
+    }
 }
