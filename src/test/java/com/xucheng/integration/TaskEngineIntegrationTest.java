@@ -37,8 +37,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -443,6 +445,65 @@ class TaskEngineIntegrationTest {
         outboxRepository.claimPending(10, "worker-1", now, now.minusSeconds(1));
         List<PendingOutbox> reclaimed = outboxRepository.claimPending(10, "worker-2", now, now.plusSeconds(60));
         assertEquals(1, reclaimed.size(), "a PROCESSING event with an expired lease must be reclaimed");
+    }
+
+    @Test
+    void manualRetryDoesNotDuplicateCommittedSideEffect() {
+        String key = "retry-dedup-" + UUID.randomUUID();
+        CreateTaskCommand command = new CreateTaskCommand("research_report",
+                Map.of("topic", "副作用去重", "sections", List.of("现状")),
+                1, 5, Map.of("step", "save_report", "commitThenTimeout", true), key, "local");
+        SubmitResult submitted = submissionService.submit(command);
+
+        ClaimedTask failed = claimService.claim("worker-a", 5).get(0);
+        engine.execute(failed);
+
+        TaskRecord original = queryService.get(submitted.task().id());
+        assertEquals(TaskStatus.FAILED, original.status());
+        assertEquals(1L, countReports(), "first attempt committed the side effect once");
+
+        SubmitResult retry = retryService.retry(original.id());
+        assertEquals(original.id(), retry.task().parentTaskId());
+        ClaimedTask child = claimService.claim("worker-b", 10).stream()
+                .filter(c -> c.task().id().equals(retry.task().id())).findFirst().orElseThrow();
+        engine.execute(child);
+
+        assertEquals(TaskStatus.SUCCEEDED, queryService.get(retry.task().id()).status());
+        assertEquals(1L, countReports(), "the retry must reuse the already-committed side effect");
+    }
+
+    @Test
+    void concurrentRetryCreatesOnlyOneActiveChild() throws Exception {
+        String key = "retry-conc-" + UUID.randomUUID();
+        CreateTaskCommand command = new CreateTaskCommand("research_report",
+                Map.of("topic", "并发重试", "sections", List.of("现状")),
+                3, 5, Map.of("step", "save_report", "failPermanent", true), key, "local");
+        SubmitResult submitted = submissionService.submit(command);
+        engine.execute(claimService.claim("worker-a", 5).get(0));
+        TaskRecord original = queryService.get(submitted.task().id());
+        assertEquals(TaskStatus.FAILED, original.status());
+
+        int threads = 6;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<SubmitResult>> futures = new ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            futures.add(pool.submit(() -> {
+                start.await();
+                return retryService.retry(original.id());
+            }));
+        }
+        start.countDown();
+        Set<String> childIds = new HashSet<>();
+        for (Future<SubmitResult> future : futures) {
+            childIds.add(future.get(30, TimeUnit.SECONDS).task().id());
+        }
+        pool.shutdownNow();
+
+        assertEquals(1, childIds.size(), "all concurrent retries must resolve to the same child");
+        Long children = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM tasks WHERE parent_task_id = ?", Long.class, original.id());
+        assertEquals(1L, children, "exactly one child task must be created for the original");
     }
 
     private long countReports() {

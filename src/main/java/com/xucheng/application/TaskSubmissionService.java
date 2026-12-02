@@ -89,7 +89,7 @@ public class TaskSubmissionService {
         Instant now = clock.instant();
         String taskId = UUID.randomUUID().toString();
         TaskRecord task = new TaskRecord(
-                taskId, taskType, TaskStatus.QUEUED, payloadJson, payloadHash, null, null,
+                taskId, taskId, taskType, TaskStatus.QUEUED, payloadJson, payloadHash, null, null,
                 command.idempotencyKey(), scope, 0, maxAttempts, priority, now, null, 0L, null, null,
                 null, null, null, null, now, now, null, null);
 

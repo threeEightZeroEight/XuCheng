@@ -83,7 +83,7 @@ class ResearchReportHandlerTest {
 
     private TaskContext context(DemoOptions demo) {
         TaskRecord task = new TaskRecord(
-                "task-1", "research_report", TaskStatus.RUNNING, "{}", "hash", null, null,
+                "task-1", "task-1", "research_report", TaskStatus.RUNNING, "{}", "hash", null, null,
                 "key-1", "local", 0, 3, 5, clock.instant(), null, 0L, null, null, null, null,
                 null, null, clock.instant(), clock.instant(), null, null);
         TaskContext context = new TaskContext(task,

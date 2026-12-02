@@ -33,7 +33,8 @@ public class TaskContext {
     }
 
     public String idempotencyKeyFor(String stepKey) {
-        return task.id() + ":" + stepKey;
+        String businessKey = task.businessKey() != null ? task.businessKey() : task.id();
+        return businessKey + ":" + stepKey;
     }
 
     public void putOutput(String stepKey, Object output) {

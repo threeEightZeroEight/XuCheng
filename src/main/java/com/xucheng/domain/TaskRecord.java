@@ -4,6 +4,7 @@ import java.time.Instant;
 
 public record TaskRecord(
         String id,
+        String businessKey,
         String taskType,
         TaskStatus status,
         String payloadJson,

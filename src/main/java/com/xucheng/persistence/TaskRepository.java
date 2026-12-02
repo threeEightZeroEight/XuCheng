@@ -17,7 +17,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class TaskRepository {
 
-    private static final String COLUMNS = "id, task_type, status, payload_json, payload_hash, result_json, "
+    private static final String COLUMNS = "id, business_key, task_type, status, payload_json, payload_hash, result_json, "
             + "progress_json, idempotency_key, client_scope, attempt_count, max_attempts, priority, "
             + "available_at, lease_owner, lease_generation, lease_expires_at, heartbeat_at, "
             + "cancel_requested_at, parent_task_id, error_code, error_message, created_at, updated_at, "
@@ -32,13 +32,15 @@ public class TaskRepository {
     }
 
     public void insert(TaskRecord task) {
-        jdbc.update("INSERT INTO tasks (" + COLUMNS + ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                task.id(), task.taskType(), task.status().name(), task.payloadJson(), task.payloadHash(),
-                task.resultJson(), task.progressJson(), task.idempotencyKey(), task.clientScope(),
-                task.attemptCount(), task.maxAttempts(), task.priority(), ts(task.availableAt()),
-                task.leaseOwner(), task.leaseGeneration(), ts(task.leaseExpiresAt()), ts(task.heartbeatAt()),
-                ts(task.cancelRequestedAt()), task.parentTaskId(), task.errorCode(), task.errorMessage(),
-                ts(task.createdAt()), ts(task.updatedAt()), ts(task.startedAt()), ts(task.completedAt()));
+        jdbc.update("INSERT INTO tasks (" + COLUMNS + ") VALUES "
+                        + "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                task.id(), task.businessKey(), task.taskType(), task.status().name(), task.payloadJson(),
+                task.payloadHash(), task.resultJson(), task.progressJson(), task.idempotencyKey(),
+                task.clientScope(), task.attemptCount(), task.maxAttempts(), task.priority(),
+                ts(task.availableAt()), task.leaseOwner(), task.leaseGeneration(), ts(task.leaseExpiresAt()),
+                ts(task.heartbeatAt()), ts(task.cancelRequestedAt()), task.parentTaskId(), task.errorCode(),
+                task.errorMessage(), ts(task.createdAt()), ts(task.updatedAt()), ts(task.startedAt()),
+                ts(task.completedAt()));
     }
 
     public Optional<TaskRecord> findById(String id) {
@@ -53,11 +55,22 @@ public class TaskRepository {
         return rows.stream().findFirst();
     }
 
+    public Optional<TaskRecord> findByIdForUpdate(String id) {
+        List<TaskRecord> rows = jdbc.query("SELECT " + COLUMNS + " FROM tasks WHERE id = ? FOR UPDATE",
+                ROW_MAPPER, id);
+        return rows.stream().findFirst();
+    }
+
     public Optional<TaskRecord> findLatestByParent(String parentTaskId) {
         List<TaskRecord> rows = jdbc.query("SELECT " + COLUMNS + " FROM tasks WHERE parent_task_id = ? "
                         + "ORDER BY created_at DESC, id DESC LIMIT 1",
                 ROW_MAPPER, parentTaskId);
         return rows.stream().findFirst();
+    }
+
+    public List<TaskRecord> findChildrenForUpdate(String parentTaskId) {
+        return jdbc.query("SELECT " + COLUMNS + " FROM tasks WHERE parent_task_id = ? FOR UPDATE",
+                ROW_MAPPER, parentTaskId);
     }
 
     public List<TaskRecord> lockClaimableBatch(int limit) {
@@ -187,6 +200,7 @@ public class TaskRepository {
     private static TaskRecord mapTask(ResultSet rs, int rowNum) throws SQLException {
         return new TaskRecord(
                 rs.getString("id"),
+                rs.getString("business_key"),
                 rs.getString("task_type"),
                 TaskStatus.valueOf(rs.getString("status")),
                 rs.getString("payload_json"),

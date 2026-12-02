@@ -49,15 +49,16 @@ public class TaskRetryService {
 
     @Transactional
     public SubmitResult retry(String originalTaskId) {
-        TaskRecord original = taskRepository.findById(originalTaskId)
+        TaskRecord original = taskRepository.findByIdForUpdate(originalTaskId)
                 .orElseThrow(() -> new TaskNotFoundException(originalTaskId));
         if (original.status() != TaskStatus.FAILED && original.status() != TaskStatus.CANCELLED) {
             throw new TaskNotRetryableException(
                     "Only FAILED or CANCELLED tasks can be retried; current status is " + original.status());
         }
 
-        Optional<TaskRecord> activeChild = taskRepository.findLatestByParent(originalTaskId)
-                .filter(child -> !child.status().isTerminal());
+        Optional<TaskRecord> activeChild = taskRepository.findChildrenForUpdate(originalTaskId).stream()
+                .filter(child -> !child.status().isTerminal())
+                .findFirst();
         if (activeChild.isPresent()) {
             return new SubmitResult(false, activeChild.get());
         }
@@ -74,12 +75,13 @@ public class TaskRetryService {
         String payloadHash = json.sha256Hex(json.canonical(forHash));
 
         Instant now = clock.instant();
+        String businessKey = original.businessKey() != null ? original.businessKey() : original.id();
         String newTaskId = UUID.randomUUID().toString();
         String idempotencyKey = "retry-" + original.id() + "-"
                 + UUID.randomUUID().toString().substring(0, 8);
 
         TaskRecord task = new TaskRecord(
-                newTaskId, original.taskType(), TaskStatus.QUEUED, payloadJson, payloadHash, null, null,
+                newTaskId, businessKey, original.taskType(), TaskStatus.QUEUED, payloadJson, payloadHash, null, null,
                 idempotencyKey, original.clientScope(), 0, original.maxAttempts(), original.priority(),
                 now, null, 0L, null, null, null, original.id(), null, null, now, now, null, null);
         taskRepository.insert(task);
@@ -99,7 +101,7 @@ public class TaskRetryService {
         int order = 0;
         for (String stepKey : handler.stepKeys()) {
             stepRepository.createPending(UUID.randomUUID().toString(), newTaskId, stepKey, order++,
-                    newTaskId + ":" + stepKey, "{}", now);
+                    businessKey + ":" + stepKey, "{}", now);
         }
         return new SubmitResult(true, task);
     }
