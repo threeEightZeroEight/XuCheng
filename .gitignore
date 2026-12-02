@@ -1,0 +1,35 @@
+# ---- Build ----
+target/
+build/
+out/
+*.class
+
+# ---- IDE ----
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# ---- OS ----
+.DS_Store
+
+# ---- Local tooling / internal notes (never publish) ----
+.codeartsdoer/
+.codearts*
+.agent*
+*.agent
+docs/
+
+# ---- Secrets / env ----
+.env
+.env.local
+*.pem
+
+# ---- Logs / temp ----
+*.log
+logs/
+tmp/

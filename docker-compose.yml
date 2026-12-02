@@ -1,0 +1,26 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: xucheng-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: xucheng
+      MYSQL_USER: xucheng
+      MYSQL_PASSWORD: xucheng
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uxucheng", "-pxucheng"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - xucheng-mysql-data:/var/lib/mysql
+
+volumes:
+  xucheng-mysql-data:
