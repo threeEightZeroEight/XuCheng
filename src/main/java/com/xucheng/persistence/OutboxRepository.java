@@ -23,28 +23,43 @@ public class OutboxRepository {
                 id, aggregateId, eventType, payloadJson, ts(availableAt), ts(now));
     }
 
-    public List<PendingOutbox> lockPending(int limit, Instant now) {
-        return jdbc.query("SELECT id, aggregate_id, event_type, payload_json, attempt_count FROM outbox_events "
-                        + "WHERE status='PENDING' AND available_at <= ? ORDER BY available_at LIMIT ? "
-                        + "FOR UPDATE SKIP LOCKED",
+    /**
+     * Atomically claims a batch of deliverable events by flipping them to {@code PROCESSING} and
+     * writing a lease. Must be called inside a transaction so the {@code SKIP LOCKED} rows stay
+     * locked until the claim is committed. Stale {@code PROCESSING} rows (lease expired) are
+     * reclaimed so a crashed dispatcher does not strand events.
+     */
+    public List<PendingOutbox> claimPending(int limit, String owner, Instant now, Instant leaseUntil) {
+        List<PendingOutbox> candidates = jdbc.query(
+                "SELECT id, aggregate_id, event_type, payload_json, attempt_count FROM outbox_events "
+                        + "WHERE (status='PENDING' AND available_at <= ?) "
+                        + "OR (status='PROCESSING' AND lease_expires_at < ?) "
+                        + "ORDER BY available_at LIMIT ? FOR UPDATE SKIP LOCKED",
                 (rs, rowNum) -> new PendingOutbox(
                         rs.getString("id"),
                         rs.getString("aggregate_id"),
                         rs.getString("event_type"),
                         rs.getString("payload_json"),
                         rs.getInt("attempt_count")),
-                ts(now), limit);
+                ts(now), ts(now), limit);
+        for (PendingOutbox event : candidates) {
+            jdbc.update("UPDATE outbox_events SET status='PROCESSING', locked_by=?, lease_expires_at=? WHERE id=?",
+                    owner, ts(leaseUntil), event.id());
+        }
+        return candidates;
     }
 
     public void markSent(String id, Instant now) {
-        jdbc.update("UPDATE outbox_events SET status='SENT', sent_at=?, last_error=NULL WHERE id=?",
+        jdbc.update("UPDATE outbox_events SET status='SENT', sent_at=?, locked_by=NULL, lease_expires_at=NULL, "
+                        + "last_error=NULL WHERE id=?",
                 ts(now), id);
     }
 
     public void rescheduleOrDead(String id, int newAttemptCount, int maxAttempts, Instant availableAt,
             String lastError, Instant now) {
         String status = newAttemptCount >= maxAttempts ? "DEAD" : "PENDING";
-        jdbc.update("UPDATE outbox_events SET status=?, attempt_count=?, available_at=?, last_error=? WHERE id=?",
+        jdbc.update("UPDATE outbox_events SET status=?, attempt_count=?, available_at=?, last_error=?, "
+                        + "locked_by=NULL, lease_expires_at=NULL WHERE id=?",
                 status, newAttemptCount, ts(availableAt), lastError, id);
     }
 }

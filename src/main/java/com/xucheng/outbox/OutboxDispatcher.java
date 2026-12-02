@@ -30,6 +30,7 @@ public class OutboxDispatcher {
     private final XuchengProperties properties;
     private final Clock clock;
     private final TransactionTemplate transactionTemplate;
+    private final String dispatcherId = "outbox-" + java.util.UUID.randomUUID().toString().substring(0, 8);
 
     public OutboxDispatcher(OutboxRepository outboxRepository, WebhookSender webhookSender,
             XuchengProperties properties, Clock clock, PlatformTransactionManager transactionManager) {
@@ -43,8 +44,9 @@ public class OutboxDispatcher {
     @Scheduled(fixedDelayString = "${xucheng.outbox.dispatch-interval:1000ms}")
     public void dispatch() {
         Instant now = clock.instant();
+        Instant leaseUntil = now.plusSeconds(60);
         List<PendingOutbox> batch = transactionTemplate.execute(status ->
-                outboxRepository.lockPending(16, now));
+                outboxRepository.claimPending(16, dispatcherId, now, leaseUntil));
         if (batch == null || batch.isEmpty()) {
             return;
         }

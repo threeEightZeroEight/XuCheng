@@ -26,6 +26,7 @@ import com.xucheng.domain.TaskStatus;
 import com.xucheng.outbox.OutboxDispatcher;
 import com.xucheng.outbox.WebhookSender;
 import com.xucheng.persistence.OutboxRepository;
+import com.xucheng.persistence.PendingOutbox;
 import com.xucheng.persistence.ReportSinkRepository;
 import com.xucheng.persistence.TaskEventRepository;
 import com.xucheng.persistence.TaskRepository;
@@ -416,6 +417,32 @@ class TaskEngineIntegrationTest {
         TaskRecord after = queryService.get(submitted.task().id());
         assertEquals(TaskStatus.CANCELLED, after.status(), "cancel must win over a retryable failure");
         assertNull(after.leaseOwner());
+    }
+
+    @Test
+    void outboxClaimMarksProcessingAndIsNotReclaimed() {
+        String outboxId = UUID.randomUUID().toString();
+        outboxRepository.insert(outboxId, "agg", "TASK_SUCCEEDED", "{}", Instant.now(), Instant.now());
+        Instant now = clock.instant();
+
+        List<PendingOutbox> first = outboxRepository.claimPending(10, "worker-1", now, now.plusSeconds(60));
+        assertEquals(1, first.size());
+        assertEquals("PROCESSING", jdbc.queryForObject(
+                "SELECT status FROM outbox_events WHERE id = ?", String.class, outboxId));
+
+        List<PendingOutbox> second = outboxRepository.claimPending(10, "worker-2", now, now.plusSeconds(60));
+        assertTrue(second.isEmpty(), "a PROCESSING event with a live lease must not be claimed again");
+    }
+
+    @Test
+    void outboxReclaimsStaleProcessingLease() {
+        String outboxId = UUID.randomUUID().toString();
+        outboxRepository.insert(outboxId, "agg", "TASK_SUCCEEDED", "{}", Instant.now(), Instant.now());
+        Instant now = clock.instant();
+
+        outboxRepository.claimPending(10, "worker-1", now, now.minusSeconds(1));
+        List<PendingOutbox> reclaimed = outboxRepository.claimPending(10, "worker-2", now, now.plusSeconds(60));
+        assertEquals(1, reclaimed.size(), "a PROCESSING event with an expired lease must be reclaimed");
     }
 
     private long countReports() {
