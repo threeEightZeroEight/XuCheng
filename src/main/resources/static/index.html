@@ -89,6 +89,7 @@
   <div>
     <div class="card">
       <h2>任务列表 <span class="muted" id="autoHint">（每 2 秒自动刷新）</span></h2>
+      <div id="summary" class="muted" style="font-size:12px;margin-bottom:8px;"></div>
       <table>
         <thead><tr><th>任务</th><th>状态</th><th>进度</th><th>尝试</th><th>创建时间</th></tr></thead>
         <tbody id="tasks"><tr><td colspan="5" class="empty">暂无任务</td></tr></tbody>
@@ -172,6 +173,10 @@
           </tr>`;
         }).join("");
       }
+      const counts = {};
+      (data.items || []).forEach(t => { counts[t.status] = (counts[t.status] || 0) + 1; });
+      document.getElementById("summary").textContent =
+        Object.keys(counts).length ? Object.entries(counts).map(([k, v]) => k + ": " + v).join("   ") : "";
       if (selectedId) await loadDetail(selectedId);
     } catch (e) { /* ignore transient */ }
   }

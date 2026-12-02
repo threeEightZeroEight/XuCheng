@@ -35,6 +35,22 @@ AI 任务只是示例（`research_report` 工作流），运行时不依赖任�
 
 > 为什么用 JDBC 而不是 ORM：队列认领需要显式掌握事务、行锁与 `SKIP LOCKED`，锁定与租约行为不应被不透明的 ORM 逻辑隐藏。
 
+### 2.1 组件架构
+
+```mermaid
+flowchart LR
+  Client[调用方] --> API[Spring Boot REST API]
+  API --> DB[(MySQL)]
+  DB --> Poller[DB 队列轮询器]
+  Poller --> Pool[有界 Worker 池]
+  Pool --> Engine[任务执行引擎 / 检查点]
+  Engine --> Handler[注册的 TaskHandler]
+  Handler --> Adapter[模拟 AI / 外部服务适配器]
+  Pool --> DB
+  Engine --> Outbox[Transactional Outbox]
+  Outbox --> Webhook[HMAC Webhook]
+```
+
 ## 3. 快速开始（无需外网模型、无需 API Key）
 
 前提：本机安装 Docker（含 Compose）与 JDK 21+、Maven。
@@ -197,6 +213,22 @@ QUEUED → RUNNING → SUCCEEDED
 QUEUED → CANCELLED
 ```
 
+```mermaid
+stateDiagram-v2
+    [*] --> QUEUED
+    QUEUED --> RUNNING
+    QUEUED --> CANCELLED
+    RUNNING --> SUCCEEDED
+    RUNNING --> RETRY_WAIT
+    RUNNING --> FAILED
+    RUNNING --> CANCEL_REQUESTED
+    CANCEL_REQUESTED --> CANCELLED
+    RETRY_WAIT --> RUNNING
+    SUCCEEDED --> [*]
+    FAILED --> [*]
+    CANCELLED --> [*]
+```
+
 状态变更只由应用服务执行，使用条件更新或事务校验旧状态；非法的直接改状态不被允许。
 
 ## 10. 配置
@@ -240,6 +272,17 @@ mvn test
 `./mvnw verify` 会额外执行 Checkstyle 静态检查并生成 JaCoCo 覆盖率报告（`target/site/jacoco/index.html`），CI 也以该命令作为门禁。
 
 覆盖点：状态机纯逻辑、指数退避、HMAC 签名与验签、游标编解码、处理器副作用幂等、幂等提交冲突、worker 认领互斥（含多线程并发）、执行检查点与去重、租约竞争写回被拒、租约过期恢复与再次认领、outbox 投递失败重投/DEAD、REST API 契约。
+
+### 11.1 本地并发基准（演示数据）
+
+单机、MySQL 8、`worker.concurrency=8`、`poll-interval=200ms`、每个任务 3 步的本地环境下实测（仅供演示，不代表生产 SLA）：
+
+| 任务数 | 提交耗时 | 全部完成耗时 | 吞吐 |
+|---|---|---|---|
+| 200 | 0.62s | 10.28s | ~19.5 任务/秒 |
+| 500 | 0.60s | 25.92s | ~19.3 任务/秒 |
+
+可用 `N=200 ./scripts/benchmark.sh` 复现（需先启动服务）。
 
 ## 12. 项目结构
 
