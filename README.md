@@ -139,6 +139,9 @@ curl -i -X POST http://localhost:8080/api/v1/tasks \
 - 相同 `Idempotency-Key` 且 payload 相同：返回 `200 OK` 与原任务，不新增任务；
 - 相同 key 但 payload 不同：`409 IDEMPOTENCY_KEY_REUSED`。
 
+> 幂等比较覆盖 `taskType + payload + maxAttempts + priority`：同 key 但改动这些业务选项也会被判为冲突。
+> `options.priority` 数值越小越优先（`1` 最高）；worker 认领顺序为 `priority, available_at, created_at, id`。
+
 查询与操作：
 
 ```bash

@@ -62,7 +62,14 @@ public class TaskSubmissionService {
         String taskType = command.taskType().trim();
         var handler = handlerRegistry.require(taskType);
 
-        String payloadHash = payloadHash(taskType, command.payload());
+        int maxAttempts = command.maxAttempts() == null
+                ? properties.getRetry().getDefaultMaxAttempts() : command.maxAttempts();
+        if (maxAttempts < 1 || maxAttempts > 20) {
+            throw new InvalidTaskRequestException("maxAttempts must be between 1 and 20");
+        }
+        int priority = command.priority() == null ? 5 : command.priority();
+
+        String payloadHash = payloadHash(taskType, command.payload(), maxAttempts, priority);
         String scope = command.clientScope() == null || command.clientScope().isBlank()
                 ? "local" : command.clientScope();
 
@@ -78,13 +85,6 @@ public class TaskSubmissionService {
             throw new InvalidTaskRequestException("payload exceeds max size of "
                     + properties.getTask().getMaxPayloadBytes() + " bytes");
         }
-
-        int maxAttempts = command.maxAttempts() == null
-                ? properties.getRetry().getDefaultMaxAttempts() : command.maxAttempts();
-        if (maxAttempts < 1 || maxAttempts > 20) {
-            throw new InvalidTaskRequestException("maxAttempts must be between 1 and 20");
-        }
-        int priority = command.priority() == null ? 5 : command.priority();
 
         Instant now = clock.instant();
         String taskId = UUID.randomUUID().toString();
@@ -131,10 +131,12 @@ public class TaskSubmissionService {
         return payload;
     }
 
-    private String payloadHash(String taskType, Map<String, Object> payload) {
+    private String payloadHash(String taskType, Map<String, Object> payload, int maxAttempts, int priority) {
         Map<String, Object> forHash = new LinkedHashMap<>();
         forHash.put("taskType", taskType);
         forHash.put("payload", payload);
+        forHash.put("maxAttempts", maxAttempts);
+        forHash.put("priority", priority);
         return json.sha256Hex(json.canonical(forHash));
     }
 }

@@ -76,7 +76,7 @@ public class TaskRepository {
     public List<TaskRecord> lockClaimableBatch(int limit) {
         return jdbc.query("SELECT " + COLUMNS + " FROM tasks "
                         + "WHERE status IN ('QUEUED','RETRY_WAIT') AND available_at <= NOW(6) "
-                        + "ORDER BY available_at, created_at, id LIMIT ? FOR UPDATE SKIP LOCKED",
+                        + "ORDER BY priority ASC, available_at, created_at, id LIMIT ? FOR UPDATE SKIP LOCKED",
                 ROW_MAPPER, limit);
     }
 

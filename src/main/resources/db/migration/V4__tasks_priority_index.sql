@@ -1,0 +1,1 @@
+CREATE INDEX idx_tasks_poll_priority ON tasks (status, priority, available_at, created_at);

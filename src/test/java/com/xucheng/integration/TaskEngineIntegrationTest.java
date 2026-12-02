@@ -524,6 +524,32 @@ class TaskEngineIntegrationTest {
         assertEquals(1, fresh);
     }
 
+    @Test
+    void idempotencyKeyConflictsWhenOptionsDiffer() {
+        String key = "idem-opt-" + UUID.randomUUID();
+        Map<String, Object> payload = Map.of("topic", "选项幂等", "sections", List.of("现状"));
+        submissionService.submit(new CreateTaskCommand("research_report", payload, 3, 5, null, key, "local"));
+        CreateTaskCommand differentOptions =
+                new CreateTaskCommand("research_report", payload, 5, 5, null, key, "local");
+        assertThrows(IdempotencyConflictException.class,
+                () -> submissionService.submit(differentOptions));
+    }
+
+    @Test
+    void higherPriorityIsClaimedFirst() {
+        String suffix = UUID.randomUUID().toString();
+        SubmitResult low = submissionService.submit(new CreateTaskCommand("research_report",
+                Map.of("topic", "low", "sections", List.of("a")), 3, 9, null, "prio-low-" + suffix, "local"));
+        SubmitResult high = submissionService.submit(new CreateTaskCommand("research_report",
+                Map.of("topic", "high", "sections", List.of("a")), 3, 1, null, "prio-high-" + suffix, "local"));
+
+        List<ClaimedTask> claimed = claimService.claim("worker-a", 1);
+        assertEquals(1, claimed.size());
+        assertEquals(high.task().id(), claimed.get(0).task().id(),
+                "priority 1 must be claimed before priority 9");
+        assertNotEquals(low.task().id(), claimed.get(0).task().id());
+    }
+
     private long countReports() {
         Long count = jdbc.queryForObject("SELECT COUNT(*) FROM simulated_reports", Long.class);
         return count == null ? 0 : count;
