@@ -4,11 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.xucheng.application.RetryPolicy;
 import com.xucheng.application.TaskClaimService;
+import com.xucheng.application.TaskExecutionService;
 import com.xucheng.application.TaskQueryService;
 import com.xucheng.application.TaskRetryService;
 import com.xucheng.application.TaskSubmissionService;
@@ -100,6 +102,8 @@ class TaskEngineIntegrationTest {
     private TaskSubmissionService submissionService;
     @Autowired
     private TaskRetryService retryService;
+    @Autowired
+    private TaskExecutionService executionService;
     @Autowired
     private TaskClaimService claimService;
     @Autowired
@@ -397,6 +401,21 @@ class TaskEngineIntegrationTest {
         engine.execute(child);
         assertEquals(TaskStatus.SUCCEEDED, queryService.get(retry.task().id()).status(),
                 "the retried child drops demo fault flags and can succeed");
+    }
+
+    @Test
+    void cancellationWinsOverRetryableFailure() {
+        SubmitResult submitted = submissionService.submit(normalCommand("cancel-fail-" + UUID.randomUUID()));
+        ClaimedTask claimed = claimService.claim("worker-a", 5).get(0);
+
+        taskRepository.requestCancelIfRunning(submitted.task().id(), clock.instant());
+        boolean recorded = executionService.failStep(claimed, "save_report", "DOWNSTREAM_TIMEOUT", "boom");
+        assertFalse(recorded, "step write is rejected once the task is no longer RUNNING");
+        executionService.retryLater(claimed, "DOWNSTREAM_TIMEOUT", "boom");
+
+        TaskRecord after = queryService.get(submitted.task().id());
+        assertEquals(TaskStatus.CANCELLED, after.status(), "cancel must win over a retryable failure");
+        assertNull(after.leaseOwner());
     }
 
     private long countReports() {

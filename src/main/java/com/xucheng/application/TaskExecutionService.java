@@ -3,6 +3,7 @@ package com.xucheng.application;
 import com.xucheng.domain.ClaimedTask;
 import com.xucheng.domain.ErrorCode;
 import com.xucheng.domain.EventType;
+import com.xucheng.domain.TaskRecord;
 import com.xucheng.domain.TaskStatus;
 import com.xucheng.persistence.OutboxRepository;
 import com.xucheng.persistence.TaskAttemptRepository;
@@ -111,15 +112,19 @@ public class TaskExecutionService {
 
     @Transactional
     public void retryLater(ClaimedTask claimed, String errorCode, String errorMessage) {
+        Instant now = clock.instant();
+        if (convergeIfCancelled(claimed, now)) {
+            return;
+        }
         if (!canTransitionTo(claimed.task().id(), TaskStatus.RETRY_WAIT)) {
             return;
         }
-        Instant now = clock.instant();
         Duration delay = retryPolicy.delayFor(claimed.attemptNo());
         Instant availableAt = now.plus(delay);
         int updated = taskRepository.scheduleRetry(claimed.task().id(), claimed.leaseGeneration(),
                 availableAt, errorCode, errorMessage, now);
         if (updated == 0) {
+            convergeIfCancelled(claimed, now);
             return;
         }
         Map<String, Object> detail = new LinkedHashMap<>();
@@ -133,13 +138,17 @@ public class TaskExecutionService {
 
     @Transactional
     public void fail(ClaimedTask claimed, String errorCode, String errorMessage) {
+        Instant now = clock.instant();
+        if (convergeIfCancelled(claimed, now)) {
+            return;
+        }
         if (!canTransitionTo(claimed.task().id(), TaskStatus.FAILED)) {
             return;
         }
-        Instant now = clock.instant();
         int updated = taskRepository.markFailed(claimed.task().id(), claimed.leaseGeneration(),
                 errorCode, errorMessage, now);
         if (updated == 0) {
+            convergeIfCancelled(claimed, now);
             return;
         }
         Map<String, Object> detail = new LinkedHashMap<>();
@@ -174,6 +183,23 @@ public class TaskExecutionService {
                 TaskStatus.RUNNING, TaskStatus.RUNNING, stepDetail(stepKey), now);
         attemptRepository.finish(claimed.attemptId(), "CRASHED", ErrorCode.SIMULATED_CRASH.code(),
                 "Simulated worker crash after step checkpoint", now);
+    }
+
+    private boolean convergeIfCancelled(ClaimedTask claimed, Instant now) {
+        TaskRecord current = taskRepository.findById(claimed.task().id()).orElse(null);
+        if (current == null) {
+            return true;
+        }
+        if (current.status() == TaskStatus.CANCEL_REQUESTED || current.status() == TaskStatus.CANCELLED) {
+            int updated = taskRepository.markCancelled(claimed.task().id(), claimed.leaseGeneration(), now);
+            if (updated > 0) {
+                eventRepository.append(claimed.task().id(), claimed.attemptId(), EventType.TASK_CANCELLED,
+                        TaskStatus.CANCEL_REQUESTED, TaskStatus.CANCELLED, null, now);
+                attemptRepository.finish(claimed.attemptId(), "CANCELLED", null, null, now);
+            }
+            return true;
+        }
+        return false;
     }
 
     private boolean canTransitionTo(String taskId, TaskStatus target) {

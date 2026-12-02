@@ -159,7 +159,13 @@ public class TaskExecutionEngine {
 
     private void handleStepFailure(ClaimedTask claimed, TaskRecord task, String stepKey, String errorCode,
             String errorMessage, boolean retryable) {
+        if (handleCancelIfRequested(claimed)) {
+            return;
+        }
         executionService.failStep(claimed, stepKey, errorCode, errorMessage);
+        if (handleCancelIfRequested(claimed)) {
+            return;
+        }
         if (retryable && claimed.attemptNo() < task.maxAttempts()) {
             executionService.retryLater(claimed, errorCode, errorMessage);
         } else {
