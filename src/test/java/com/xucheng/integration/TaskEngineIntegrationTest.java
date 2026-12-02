@@ -506,6 +506,24 @@ class TaskEngineIntegrationTest {
         assertEquals(1L, children, "exactly one child task must be created for the original");
     }
 
+    @Test
+    void leaseRenewalStopsForAttemptsExceedingMaxRuntime() {
+        SubmitResult submitted = submissionService.submit(normalCommand("runtime-" + UUID.randomUUID()));
+        claimService.claim("worker-a", 5);
+        String id = submitted.task().id();
+
+        Instant now = clock.instant();
+        Instant startedAfter = now.minusSeconds(600);
+        jdbc.update("UPDATE task_attempts SET started_at = NOW(6) - INTERVAL 2 HOUR "
+                + "WHERE task_id = ? AND status='RUNNING'", id);
+        int stale = taskRepository.renewLeasesWithinRuntime("worker-a", now.plusSeconds(30), now, startedAfter);
+        assertEquals(0, stale, "an attempt running longer than maxRuntime must not be renewed");
+
+        jdbc.update("UPDATE task_attempts SET started_at = NOW(6) WHERE task_id = ? AND status='RUNNING'", id);
+        int fresh = taskRepository.renewLeasesWithinRuntime("worker-a", now.plusSeconds(30), now, startedAfter);
+        assertEquals(1, fresh);
+    }
+
     private long countReports() {
         Long count = jdbc.queryForObject("SELECT COUNT(*) FROM simulated_reports", Long.class);
         return count == null ? 0 : count;

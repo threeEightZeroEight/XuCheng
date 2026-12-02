@@ -88,10 +88,11 @@ public class TaskRepository {
                 workerId, newGeneration, ts(leaseExpiresAt), ts(now), ts(now), ts(now), id);
     }
 
-    public int renewLeases(String workerId, Instant expiresAt, Instant now) {
-        return jdbc.update("UPDATE tasks SET heartbeat_at=?, lease_expires_at=?, updated_at=? "
-                        + "WHERE lease_owner=? AND status='RUNNING'",
-                ts(now), ts(expiresAt), ts(now), workerId);
+    public int renewLeasesWithinRuntime(String workerId, Instant expiresAt, Instant now, Instant startedAfter) {
+        return jdbc.update("UPDATE tasks t JOIN task_attempts a ON a.task_id = t.id AND a.status='RUNNING' "
+                        + "SET t.heartbeat_at=?, t.lease_expires_at=?, t.updated_at=? "
+                        + "WHERE t.lease_owner=? AND t.status='RUNNING' AND a.started_at > ?",
+                ts(now), ts(expiresAt), ts(now), workerId, ts(startedAfter));
     }
 
     public int updateProgress(String id, long expectedGeneration, String progressJson, Instant now) {

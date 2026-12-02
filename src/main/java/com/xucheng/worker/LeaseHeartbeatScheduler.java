@@ -38,7 +38,8 @@ public class LeaseHeartbeatScheduler {
     public void renewLeases() {
         Instant now = clock.instant();
         Instant expiresAt = now.plus(properties.getWorker().getLeaseDuration());
-        int renewed = taskRepository.renewLeases(identity.id(), expiresAt, now);
+        int renewed = taskRepository.renewLeasesWithinRuntime(identity.id(), expiresAt, now,
+                now.minus(properties.getTask().getMaxRuntime()));
         if (renewed > 0) {
             log.debug("Renewed {} lease(s) for worker {}", renewed, identity.id());
         }
