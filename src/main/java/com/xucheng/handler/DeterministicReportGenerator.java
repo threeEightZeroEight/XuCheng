@@ -2,6 +2,7 @@ package com.xucheng.handler;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Component;
  * demo is fully reproducible without any external model.
  */
 @Component
+@ConditionalOnProperty(prefix = "xucheng.report", name = "generator", havingValue = "fake", matchIfMissing = true)
 public class DeterministicReportGenerator implements ReportGenerator {
 
     @Override

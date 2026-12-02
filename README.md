@@ -51,6 +51,19 @@ flowchart LR
   Outbox --> Webhook[HMAC Webhook]
 ```
 
+### 2.2 可替换的报告生成器（可选接入真实模型）
+
+`research_report` 通过 `ReportGenerator` 接口生成草稿，默认使用确定性的本地 fake，**无需 API Key**。如需接入真实大模型（OpenAI 兼容的 `/chat/completions`）：
+
+```bash
+export REPORT_GENERATOR=openai
+export OPENAI_BASE_URL=https://api.openai.com/v1
+export OPENAI_API_KEY=sk-...
+export OPENAI_MODEL=gpt-4o-mini
+```
+
+真实模型只是适配层，不改变核心任务引擎；未配置 Key 时默认仍使用 fake，不影响启动与演示。
+
 ## 3. 快速开始（无需外网模型、无需 API Key）
 
 前提：本机安装 Docker（含 Compose）与 JDK 21+、Maven。
@@ -325,7 +338,7 @@ com.xucheng
 
 - 多队列/优先级与按任务类型的并发配额；
 - Redis/Kafka 作为投递加速层（数据库仍为权威状态）；
-- 真实模型处理器作为适配层插件（不改变核心引擎）；
+- 扩展更多示例任务处理器与队列配额；
 - 提供与成熟 durable execution 引擎的对照说明。
 
 ---

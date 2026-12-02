@@ -57,6 +57,13 @@ xucheng:
   task:
     max-payload-bytes: 65536
     max-runtime: 10m
+  report:
+    generator: ${REPORT_GENERATOR:fake}
+    openai:
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+      api-key: ${OPENAI_API_KEY:}
+      model: ${OPENAI_MODEL:gpt-4o-mini}
+      timeout: 30s
   demo:
     allow-fault-injection: false
     webhook:
