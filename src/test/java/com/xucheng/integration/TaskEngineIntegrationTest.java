@@ -13,11 +13,15 @@ import com.xucheng.application.TaskSubmissionService;
 import com.xucheng.application.dto.CreateTaskCommand;
 import com.xucheng.application.dto.SubmitResult;
 import com.xucheng.application.exception.IdempotencyConflictException;
+import com.xucheng.config.XuchengProperties;
 import com.xucheng.domain.ClaimedTask;
 import com.xucheng.domain.StepRecord;
 import com.xucheng.domain.StepStatus;
 import com.xucheng.domain.TaskRecord;
 import com.xucheng.domain.TaskStatus;
+import com.xucheng.outbox.OutboxDispatcher;
+import com.xucheng.outbox.WebhookSender;
+import com.xucheng.persistence.OutboxRepository;
 import com.xucheng.persistence.ReportSinkRepository;
 import com.xucheng.persistence.TaskEventRepository;
 import com.xucheng.persistence.TaskRepository;
@@ -26,9 +30,16 @@ import com.xucheng.worker.LeaseRecoveryScheduler;
 import com.xucheng.worker.TaskExecutionEngine;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +48,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.testcontainers.containers.MySQLContainer;
 
 @SpringBootTest(properties = {
@@ -104,6 +116,10 @@ class TaskEngineIntegrationTest {
     private Clock clock;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private OutboxRepository outboxRepository;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @BeforeEach
     void cleanDatabase() {
@@ -231,6 +247,119 @@ class TaskEngineIntegrationTest {
         String first = reportSink.createOrGet(key, "标题", Instant.now());
         String second = reportSink.createOrGet(key, "另一个标题", Instant.now());
         assertEquals(first, second);
+    }
+
+    @Test
+    void concurrentWorkersNeverDoubleClaim() throws Exception {
+        int taskCount = 30;
+        for (int i = 0; i < taskCount; i++) {
+            submissionService.submit(normalCommand("conc-" + i + "-" + UUID.randomUUID()));
+        }
+
+        int workerCount = 8;
+        ExecutorService pool = Executors.newFixedThreadPool(workerCount);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<List<ClaimedTask>>> futures = new ArrayList<>();
+        for (int w = 0; w < workerCount; w++) {
+            final String workerId = "worker-" + w;
+            futures.add(pool.submit(() -> {
+                start.await();
+                List<ClaimedTask> all = new ArrayList<>();
+                int guard = 0;
+                while (guard++ < 200) {
+                    List<ClaimedTask> batch = claimService.claim(workerId, 4);
+                    if (batch.isEmpty()) {
+                        break;
+                    }
+                    all.addAll(batch);
+                }
+                return all;
+            }));
+        }
+        start.countDown();
+
+        Map<String, Integer> claimCounts = new HashMap<>();
+        int totalClaimed = 0;
+        for (Future<List<ClaimedTask>> future : futures) {
+            for (ClaimedTask claimed : future.get(60, TimeUnit.SECONDS)) {
+                claimCounts.merge(claimed.task().id(), 1, Integer::sum);
+                totalClaimed++;
+            }
+        }
+        pool.shutdownNow();
+
+        assertEquals(taskCount, claimCounts.size(), "every queued task should be claimed exactly once");
+        assertEquals(taskCount, totalClaimed, "no task should be claimed more than once");
+        assertTrue(claimCounts.values().stream().allMatch(count -> count == 1),
+                "a task must never be handed to two workers");
+    }
+
+    @Test
+    void staleLeaseGenerationCannotWriteBack() throws Exception {
+        SubmitResult submitted = submissionService.submit(normalCommand("stale-" + UUID.randomUUID()));
+        ClaimedTask first = claimService.claim("worker-a", 5).get(0);
+        long staleGeneration = first.leaseGeneration();
+
+        taskRepository.forceExpireLeaseForCrash(submitted.task().id(), staleGeneration, Instant.now());
+        new LeaseRecoveryScheduler(taskRepository, eventRepository, retryPolicy, json, clock)
+                .recoverExpiredLeases();
+        Thread.sleep(150);
+
+        ClaimedTask second = claimService.claim("worker-b", 5).get(0);
+        assertEquals(2L, second.leaseGeneration());
+
+        int updated = taskRepository.markSucceeded(submitted.task().id(), staleGeneration, "{}", "{}",
+                Instant.now());
+        assertEquals(0, updated, "a stale lease generation must not overwrite the newer execution");
+    }
+
+    @Test
+    void outboxRetriesFailedDeliveryThenMarksDead() {
+        String outboxId = UUID.randomUUID().toString();
+        outboxRepository.insert(outboxId, UUID.randomUUID().toString(), "TASK_SUCCEEDED",
+                "{\"taskId\":\"t\"}", Instant.now(), Instant.now());
+
+        XuchengProperties props = new XuchengProperties();
+        props.getDemo().getWebhook().setUrl("http://localhost:9/webhook");
+        props.getDemo().getWebhook().setSecret("secret");
+        props.getDemo().getWebhook().setMaxAttempts(2);
+        WebhookSender failingSender = (config, event) -> {
+            throw new RuntimeException("downstream boom");
+        };
+        OutboxDispatcher dispatcher = new OutboxDispatcher(outboxRepository, failingSender, props, clock,
+                transactionManager);
+
+        dispatcher.dispatch();
+        Map<String, Object> afterFirst = jdbc.queryForMap(
+                "SELECT status, attempt_count FROM outbox_events WHERE id = ?", outboxId);
+        assertEquals("PENDING", afterFirst.get("status"));
+        assertEquals(1, ((Number) afterFirst.get("attempt_count")).intValue());
+
+        jdbc.update("UPDATE outbox_events SET available_at = ? WHERE id = ?",
+                java.sql.Timestamp.from(Instant.now().minusSeconds(1)), outboxId);
+        dispatcher.dispatch();
+        Map<String, Object> afterSecond = jdbc.queryForMap(
+                "SELECT status, attempt_count FROM outbox_events WHERE id = ?", outboxId);
+        assertEquals("DEAD", afterSecond.get("status"));
+        assertEquals(2, ((Number) afterSecond.get("attempt_count")).intValue());
+    }
+
+    @Test
+    void outboxIsMarkedSentOnSuccessfulDelivery() {
+        String outboxId = UUID.randomUUID().toString();
+        outboxRepository.insert(outboxId, UUID.randomUUID().toString(), "TASK_SUCCEEDED",
+                "{\"taskId\":\"t\"}", Instant.now(), Instant.now());
+
+        XuchengProperties props = new XuchengProperties();
+        props.getDemo().getWebhook().setUrl("http://localhost:9/webhook");
+        props.getDemo().getWebhook().setMaxAttempts(3);
+        WebhookSender okSender = (config, event) -> {
+            // delivered
+        };
+        new OutboxDispatcher(outboxRepository, okSender, props, clock, transactionManager).dispatch();
+
+        String status = jdbc.queryForObject("SELECT status FROM outbox_events WHERE id = ?", String.class, outboxId);
+        assertEquals("SENT", status);
     }
 
     private long countReports() {
