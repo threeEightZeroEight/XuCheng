@@ -30,6 +30,8 @@ class TaskStatusTest {
         assertTrue(TaskStatus.RUNNING.canTransitionTo(TaskStatus.RETRY_WAIT));
         assertTrue(TaskStatus.RUNNING.canTransitionTo(TaskStatus.CANCEL_REQUESTED));
         assertTrue(TaskStatus.CANCEL_REQUESTED.canTransitionTo(TaskStatus.CANCELLED));
+        assertTrue(TaskStatus.RUNNING.canTransitionTo(TaskStatus.CANCELLED));
+        assertTrue(TaskStatus.CANCEL_REQUESTED.canTransitionTo(TaskStatus.FAILED));
         assertFalse(TaskStatus.SUCCEEDED.canTransitionTo(TaskStatus.RUNNING));
         assertFalse(TaskStatus.CANCELLED.canTransitionTo(TaskStatus.RUNNING));
     }

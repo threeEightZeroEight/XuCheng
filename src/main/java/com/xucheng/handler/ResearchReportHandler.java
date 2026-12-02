@@ -2,6 +2,7 @@ package com.xucheng.handler;
 
 import com.xucheng.domain.DemoOptions;
 import com.xucheng.domain.ErrorCategory;
+import com.xucheng.domain.ErrorCode;
 import com.xucheng.domain.StepResult;
 import com.xucheng.domain.TaskContext;
 import com.xucheng.domain.TaskExecutionException;
@@ -23,9 +24,9 @@ import org.springframework.stereotype.Component;
 public class ResearchReportHandler implements TaskHandler {
 
     public static final String TASK_TYPE = "research_report";
-    private static final String COLLECT = "collect_sources";
-    private static final String DRAFT = "draft_report";
-    private static final String SAVE = "save_report";
+    private static final String COLLECT = ResearchReportSteps.COLLECT_SOURCES;
+    private static final String DRAFT = ResearchReportSteps.DRAFT_REPORT;
+    private static final String SAVE = ResearchReportSteps.SAVE_REPORT;
 
     private final ReportGenerator reportGenerator;
     private final ReportSinkRepository reportSink;
@@ -53,7 +54,7 @@ public class ResearchReportHandler implements TaskHandler {
             case COLLECT -> new StepResult(collectSources(context));
             case DRAFT -> new StepResult(draftReport(context));
             case SAVE -> new StepResult(saveReport(context));
-            default -> throw new TaskExecutionException("UNKNOWN_STEP", ErrorCategory.NON_RETRYABLE,
+            default -> throw new TaskExecutionException(ErrorCode.UNKNOWN_STEP, ErrorCategory.NON_RETRYABLE,
                     "Unknown step: " + stepKey);
         };
     }
@@ -61,7 +62,7 @@ public class ResearchReportHandler implements TaskHandler {
     private Map<String, Object> collectSources(TaskContext context) throws TaskExecutionException {
         String topic = asString(context.payload().get("topic"));
         if (topic == null || topic.isBlank()) {
-            throw new TaskExecutionException("INVALID_PAYLOAD", ErrorCategory.NON_RETRYABLE,
+            throw new TaskExecutionException(ErrorCode.INVALID_PAYLOAD, ErrorCategory.NON_RETRYABLE,
                     "payload.topic is required");
         }
         List<ResearchSource> sources = ReportFixtures.sourcesFor(topic);
@@ -107,16 +108,16 @@ public class ResearchReportHandler implements TaskHandler {
 
         if (demo.targets(SAVE)) {
             if (demo.failPermanent()) {
-                throw new TaskExecutionException("BUSINESS_RULE_REJECTED", ErrorCategory.NON_RETRYABLE,
+                throw new TaskExecutionException(ErrorCode.BUSINESS_RULE_REJECTED, ErrorCategory.NON_RETRYABLE,
                         "Report rejected by a business rule (demo)");
             }
             if (demo.failBeforeEffect()) {
-                throw new TaskExecutionException("DOWNSTREAM_TIMEOUT", ErrorCategory.RETRYABLE,
+                throw new TaskExecutionException(ErrorCode.DOWNSTREAM_TIMEOUT, ErrorCategory.RETRYABLE,
                         "Simulated downstream timeout before committing the side effect");
             }
             if (demo.commitThenTimeout() && !reportSink.exists(idempotencyKey)) {
                 reportSink.createOrGet(idempotencyKey, title, clock.instant());
-                throw new TaskExecutionException("DOWNSTREAM_TIMEOUT", ErrorCategory.RETRYABLE,
+                throw new TaskExecutionException(ErrorCode.DOWNSTREAM_TIMEOUT, ErrorCategory.RETRYABLE,
                         "Simulated timeout after the side effect was committed");
             }
         }

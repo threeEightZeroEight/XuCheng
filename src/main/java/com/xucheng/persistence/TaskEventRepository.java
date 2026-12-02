@@ -3,6 +3,7 @@ package com.xucheng.persistence;
 import static com.xucheng.persistence.SqlTypes.instant;
 import static com.xucheng.persistence.SqlTypes.ts;
 
+import com.xucheng.domain.EventType;
 import com.xucheng.domain.TaskEventRecord;
 import com.xucheng.domain.TaskStatus;
 import java.sql.ResultSet;
@@ -27,11 +28,11 @@ public class TaskEventRepository {
         this.jdbc = jdbc;
     }
 
-    public void append(String taskId, String attemptId, String eventType, TaskStatus fromStatus,
+    public void append(String taskId, String attemptId, EventType eventType, TaskStatus fromStatus,
             TaskStatus toStatus, String detailJson, Instant occurredAt) {
         jdbc.update("INSERT INTO task_events (task_id, attempt_id, event_type, from_status, to_status, "
                         + "detail_json, occurred_at) VALUES (?,?,?,?,?,?,?)",
-                taskId, attemptId, eventType,
+                taskId, attemptId, eventType.name(),
                 fromStatus == null ? null : fromStatus.name(),
                 toStatus == null ? null : toStatus.name(),
                 detailJson, ts(occurredAt));

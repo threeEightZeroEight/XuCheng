@@ -21,9 +21,9 @@ public enum TaskStatus {
         return switch (this) {
             case QUEUED -> target == RUNNING || target == CANCELLED;
             case RUNNING -> target == SUCCEEDED || target == RETRY_WAIT
-                    || target == FAILED || target == CANCEL_REQUESTED;
+                    || target == FAILED || target == CANCEL_REQUESTED || target == CANCELLED;
             case RETRY_WAIT -> target == RUNNING || target == CANCELLED;
-            case CANCEL_REQUESTED -> target == CANCELLED;
+            case CANCEL_REQUESTED -> target == CANCELLED || target == FAILED;
             case SUCCEEDED, FAILED, CANCELLED -> false;
         };
     }

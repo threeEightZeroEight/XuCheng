@@ -3,6 +3,7 @@ package com.xucheng.worker;
 import com.xucheng.application.TaskExecutionService;
 import com.xucheng.domain.ClaimedTask;
 import com.xucheng.domain.DemoOptions;
+import com.xucheng.domain.ErrorCode;
 import com.xucheng.domain.SimulatedCrashException;
 import com.xucheng.domain.StepRecord;
 import com.xucheng.domain.StepResult;
@@ -54,7 +55,7 @@ public class TaskExecutionEngine {
         try {
             handler = handlerRegistry.require(task.taskType());
         } catch (RuntimeException e) {
-            executionService.fail(claimed, "UNKNOWN_TASK_TYPE", safe(e.getMessage()));
+            executionService.fail(claimed, ErrorCode.UNKNOWN_TASK_TYPE.code(), safe(e.getMessage()));
             return;
         }
 
@@ -108,7 +109,7 @@ public class TaskExecutionEngine {
                 return;
             } catch (RuntimeException unexpected) {
                 log.error("Unexpected error in step {} of task {}", stepKey, task.id(), unexpected);
-                handleStepFailure(claimed, task, stepKey, "WORKER_ERROR", safe(unexpected.getMessage()), true);
+                handleStepFailure(claimed, task, stepKey, ErrorCode.WORKER_ERROR.code(), safe(unexpected.getMessage()), true);
                 return;
             }
 

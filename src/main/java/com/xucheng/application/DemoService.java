@@ -2,6 +2,7 @@ package com.xucheng.application;
 
 import com.xucheng.application.exception.InvalidTaskRequestException;
 import com.xucheng.application.exception.TaskNotFoundException;
+import com.xucheng.domain.EventType;
 import com.xucheng.domain.TaskRecord;
 import com.xucheng.domain.TaskStatus;
 import com.xucheng.persistence.TaskEventRepository;
@@ -48,7 +49,7 @@ public class DemoService {
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("reason", "demo forced lease expiry");
             detail.put("leaseGeneration", task.leaseGeneration());
-            eventRepository.append(taskId, null, "LEASE_FORCE_EXPIRED", TaskStatus.RUNNING,
+            eventRepository.append(taskId, null, EventType.LEASE_FORCE_EXPIRED, TaskStatus.RUNNING,
                     TaskStatus.RUNNING, json.toJson(detail), now);
         }
         return taskRepository.findById(taskId)

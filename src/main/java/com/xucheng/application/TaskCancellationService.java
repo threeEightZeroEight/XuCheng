@@ -1,6 +1,7 @@
 package com.xucheng.application;
 
 import com.xucheng.application.exception.TaskNotFoundException;
+import com.xucheng.domain.EventType;
 import com.xucheng.domain.TaskRecord;
 import com.xucheng.domain.TaskStatus;
 import com.xucheng.persistence.TaskEventRepository;
@@ -37,13 +38,13 @@ public class TaskCancellationService {
         switch (task.status()) {
             case QUEUED, RETRY_WAIT -> {
                 if (taskRepository.cancelIfClaimable(taskId, now) > 0) {
-                    eventRepository.append(taskId, null, "TASK_CANCELLED", task.status(),
+                    eventRepository.append(taskId, null, EventType.TASK_CANCELLED, task.status(),
                             TaskStatus.CANCELLED, null, now);
                 }
             }
             case RUNNING -> {
                 if (taskRepository.requestCancelIfRunning(taskId, now) > 0) {
-                    eventRepository.append(taskId, null, "CANCEL_REQUESTED", TaskStatus.RUNNING,
+                    eventRepository.append(taskId, null, EventType.CANCEL_REQUESTED, TaskStatus.RUNNING,
                             TaskStatus.CANCEL_REQUESTED, null, now);
                 }
             }

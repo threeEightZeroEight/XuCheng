@@ -1,6 +1,7 @@
 package com.xucheng.worker;
 
 import com.xucheng.application.RetryPolicy;
+import com.xucheng.domain.EventType;
 import com.xucheng.domain.TaskRecord;
 import com.xucheng.domain.TaskStatus;
 import com.xucheng.persistence.TaskEventRepository;
@@ -57,14 +58,14 @@ public class LeaseRecoveryScheduler {
                 Instant availableAt = now.plus(delay);
                 int updated = taskRepository.expireLeaseToRetry(task.id(), task.leaseGeneration(), availableAt, now);
                 if (updated > 0) {
-                    eventRepository.append(task.id(), null, "LEASE_EXPIRED", TaskStatus.RUNNING,
+                    eventRepository.append(task.id(), null, EventType.LEASE_EXPIRED, TaskStatus.RUNNING,
                             TaskStatus.RETRY_WAIT, json.toJson(detail), now);
                     log.warn("Recovered expired lease for task {}; rescheduled at {}", task.id(), availableAt);
                 }
             } else {
                 int updated = taskRepository.expireLeaseToFailed(task.id(), task.leaseGeneration(), now);
                 if (updated > 0) {
-                    eventRepository.append(task.id(), null, "LEASE_EXPIRED", TaskStatus.RUNNING,
+                    eventRepository.append(task.id(), null, EventType.LEASE_EXPIRED, TaskStatus.RUNNING,
                             TaskStatus.FAILED, json.toJson(detail), now);
                     log.warn("Recovered expired lease for task {}; attempts exhausted -> FAILED", task.id());
                 }

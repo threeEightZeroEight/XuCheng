@@ -2,23 +2,23 @@ package com.xucheng.domain;
 
 public class TaskExecutionException extends Exception {
 
-    private final String errorCode;
+    private final ErrorCode errorCode;
     private final ErrorCategory category;
 
-    public TaskExecutionException(String errorCode, ErrorCategory category, String message) {
+    public TaskExecutionException(ErrorCode errorCode, ErrorCategory category, String message) {
         super(message);
         this.errorCode = errorCode;
         this.category = category;
     }
 
-    public TaskExecutionException(String errorCode, ErrorCategory category, String message, Throwable cause) {
+    public TaskExecutionException(ErrorCode errorCode, ErrorCategory category, String message, Throwable cause) {
         super(message, cause);
         this.errorCode = errorCode;
         this.category = category;
     }
 
     public String getErrorCode() {
-        return errorCode;
+        return errorCode.code();
     }
 
     public ErrorCategory getCategory() {

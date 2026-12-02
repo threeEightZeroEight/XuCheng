@@ -2,6 +2,7 @@ package com.xucheng.application;
 
 import com.xucheng.config.XuchengProperties;
 import com.xucheng.domain.ClaimedTask;
+import com.xucheng.domain.EventType;
 import com.xucheng.domain.TaskRecord;
 import com.xucheng.domain.TaskStatus;
 import com.xucheng.persistence.TaskAttemptRepository;
@@ -62,7 +63,7 @@ public class TaskClaimService {
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("attemptNo", attemptNo);
             detail.put("workerId", workerId);
-            eventRepository.append(candidate.id(), attemptId, "TASK_CLAIMED", candidate.status(),
+            eventRepository.append(candidate.id(), attemptId, EventType.TASK_CLAIMED, candidate.status(),
                     TaskStatus.RUNNING, json.toJson(detail), now);
             TaskRecord fresh = taskRepository.findById(candidate.id()).orElse(candidate);
             claimed.add(new ClaimedTask(fresh, generation, attemptId, attemptNo));

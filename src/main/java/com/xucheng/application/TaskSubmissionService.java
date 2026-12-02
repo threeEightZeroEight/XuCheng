@@ -6,6 +6,7 @@ import com.xucheng.application.exception.IdempotencyConflictException;
 import com.xucheng.application.exception.InvalidTaskRequestException;
 import com.xucheng.config.XuchengProperties;
 import com.xucheng.domain.DemoOptions;
+import com.xucheng.domain.EventType;
 import com.xucheng.domain.TaskRecord;
 import com.xucheng.domain.TaskStatus;
 import com.xucheng.handler.TaskHandlerRegistry;
@@ -103,7 +104,7 @@ public class TaskSubmissionService {
         Map<String, Object> accepted = new LinkedHashMap<>();
         accepted.put("taskType", taskType);
         accepted.put("maxAttempts", maxAttempts);
-        eventRepository.append(taskId, null, "TASK_ACCEPTED", null, TaskStatus.QUEUED,
+        eventRepository.append(taskId, null, EventType.TASK_ACCEPTED, null, TaskStatus.QUEUED,
                 json.toJson(accepted), now);
 
         int order = 0;

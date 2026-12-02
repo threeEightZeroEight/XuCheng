@@ -4,6 +4,7 @@ import com.xucheng.api.dto.ApiError;
 import com.xucheng.application.exception.IdempotencyConflictException;
 import com.xucheng.application.exception.InvalidTaskRequestException;
 import com.xucheng.application.exception.TaskNotFoundException;
+import com.xucheng.domain.ErrorCode;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,33 +28,33 @@ public class GlobalExceptionHandler {
                 .findFirst()
                 .map(err -> err.getField() + " " + err.getDefaultMessage())
                 .orElse("Request validation failed");
-        return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", message);
+        return error(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_ERROR, message);
     }
 
     @ExceptionHandler({InvalidTaskRequestException.class, HttpMessageNotReadableException.class,
             MissingRequestHeaderException.class})
     public ResponseEntity<ApiError> handleBadRequest(Exception e) {
-        return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", e.getMessage());
+        return error(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_ERROR, e.getMessage());
     }
 
     @ExceptionHandler(IdempotencyConflictException.class)
     public ResponseEntity<ApiError> handleIdempotencyConflict(IdempotencyConflictException e) {
-        return error(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", e.getMessage());
+        return error(HttpStatus.CONFLICT, ErrorCode.IDEMPOTENCY_KEY_REUSED, e.getMessage());
     }
 
     @ExceptionHandler(TaskNotFoundException.class)
     public ResponseEntity<ApiError> handleNotFound(TaskNotFoundException e) {
-        return error(HttpStatus.NOT_FOUND, "TASK_NOT_FOUND", e.getMessage());
+        return error(HttpStatus.NOT_FOUND, ErrorCode.TASK_NOT_FOUND, e.getMessage());
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception e) {
         log.error("Unhandled request error", e);
-        return error(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Unexpected server error");
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_ERROR, "Unexpected server error");
     }
 
-    private ResponseEntity<ApiError> error(HttpStatus status, String code, String message) {
-        return ResponseEntity.status(status).body(ApiError.of(code, message, traceId()));
+    private ResponseEntity<ApiError> error(HttpStatus status, ErrorCode code, String message) {
+        return ResponseEntity.status(status).body(ApiError.of(code.code(), message, traceId()));
     }
 
     private String traceId() {

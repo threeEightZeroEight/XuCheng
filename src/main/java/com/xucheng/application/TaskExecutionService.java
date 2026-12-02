@@ -1,6 +1,8 @@
 package com.xucheng.application;
 
 import com.xucheng.domain.ClaimedTask;
+import com.xucheng.domain.ErrorCode;
+import com.xucheng.domain.EventType;
 import com.xucheng.domain.TaskStatus;
 import com.xucheng.persistence.OutboxRepository;
 import com.xucheng.persistence.TaskAttemptRepository;
@@ -20,7 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Transactional boundary for all execution-time state changes. Every write is fenced by the
  * task's {@code lease_generation}; a zero update count means the lease was lost and the caller
- * must abandon writing.
+ * must abandon writing. Task-level state changes additionally consult the domain state machine
+ * before attempting the conditional update.
  */
 @Service
 public class TaskExecutionService {
@@ -54,7 +57,7 @@ public class TaskExecutionService {
         if (updated == 0) {
             return false;
         }
-        eventRepository.append(claimed.task().id(), claimed.attemptId(), "STEP_STARTED",
+        eventRepository.append(claimed.task().id(), claimed.attemptId(), EventType.STEP_STARTED,
                 TaskStatus.RUNNING, TaskStatus.RUNNING, stepDetail(stepKey), now);
         return true;
     }
@@ -68,7 +71,7 @@ public class TaskExecutionService {
             return false;
         }
         taskRepository.updateProgress(claimed.task().id(), claimed.leaseGeneration(), progressJson, now);
-        eventRepository.append(claimed.task().id(), claimed.attemptId(), "STEP_SUCCEEDED",
+        eventRepository.append(claimed.task().id(), claimed.attemptId(), EventType.STEP_SUCCEEDED,
                 TaskStatus.RUNNING, TaskStatus.RUNNING, stepDetail(stepKey), now);
         return true;
     }
@@ -84,27 +87,33 @@ public class TaskExecutionService {
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("step", stepKey);
         detail.put("errorCode", errorCode);
-        eventRepository.append(claimed.task().id(), claimed.attemptId(), "STEP_FAILED",
+        eventRepository.append(claimed.task().id(), claimed.attemptId(), EventType.STEP_FAILED,
                 TaskStatus.RUNNING, TaskStatus.RUNNING, json.toJson(detail), now);
         return true;
     }
 
     @Transactional
     public void succeed(ClaimedTask claimed, String resultJson, String progressJson) {
+        if (!canTransitionTo(claimed.task().id(), TaskStatus.SUCCEEDED)) {
+            return;
+        }
         Instant now = clock.instant();
         int updated = taskRepository.markSucceeded(claimed.task().id(), claimed.leaseGeneration(),
                 resultJson, progressJson, now);
         if (updated == 0) {
             return;
         }
-        eventRepository.append(claimed.task().id(), claimed.attemptId(), "TASK_SUCCEEDED",
+        eventRepository.append(claimed.task().id(), claimed.attemptId(), EventType.TASK_SUCCEEDED,
                 TaskStatus.RUNNING, TaskStatus.SUCCEEDED, null, now);
         attemptRepository.finish(claimed.attemptId(), "SUCCEEDED", null, null, now);
-        enqueueOutbox(claimed, "TASK_SUCCEEDED", resultJson, now);
+        enqueueOutbox(claimed, EventType.TASK_SUCCEEDED.code(), resultJson, now);
     }
 
     @Transactional
     public void retryLater(ClaimedTask claimed, String errorCode, String errorMessage) {
+        if (!canTransitionTo(claimed.task().id(), TaskStatus.RETRY_WAIT)) {
+            return;
+        }
         Instant now = clock.instant();
         Duration delay = retryPolicy.delayFor(claimed.attemptNo());
         Instant availableAt = now.plus(delay);
@@ -117,13 +126,16 @@ public class TaskExecutionService {
         detail.put("errorCode", errorCode);
         detail.put("attemptNo", claimed.attemptNo());
         detail.put("availableAt", availableAt.toString());
-        eventRepository.append(claimed.task().id(), claimed.attemptId(), "RETRY_SCHEDULED",
+        eventRepository.append(claimed.task().id(), claimed.attemptId(), EventType.RETRY_SCHEDULED,
                 TaskStatus.RUNNING, TaskStatus.RETRY_WAIT, json.toJson(detail), now);
         attemptRepository.finish(claimed.attemptId(), "RETRY_WAIT", errorCode, errorMessage, now);
     }
 
     @Transactional
     public void fail(ClaimedTask claimed, String errorCode, String errorMessage) {
+        if (!canTransitionTo(claimed.task().id(), TaskStatus.FAILED)) {
+            return;
+        }
         Instant now = clock.instant();
         int updated = taskRepository.markFailed(claimed.task().id(), claimed.leaseGeneration(),
                 errorCode, errorMessage, now);
@@ -133,20 +145,23 @@ public class TaskExecutionService {
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("errorCode", errorCode);
         detail.put("attemptNo", claimed.attemptNo());
-        eventRepository.append(claimed.task().id(), claimed.attemptId(), "TASK_FAILED",
+        eventRepository.append(claimed.task().id(), claimed.attemptId(), EventType.TASK_FAILED,
                 TaskStatus.RUNNING, TaskStatus.FAILED, json.toJson(detail), now);
         attemptRepository.finish(claimed.attemptId(), "FAILED", errorCode, errorMessage, now);
-        enqueueOutbox(claimed, "TASK_FAILED", null, now);
+        enqueueOutbox(claimed, EventType.TASK_FAILED.code(), null, now);
     }
 
     @Transactional
     public void cancel(ClaimedTask claimed) {
+        if (!canTransitionTo(claimed.task().id(), TaskStatus.CANCELLED)) {
+            return;
+        }
         Instant now = clock.instant();
         int updated = taskRepository.markCancelled(claimed.task().id(), claimed.leaseGeneration(), now);
         if (updated == 0) {
             return;
         }
-        eventRepository.append(claimed.task().id(), claimed.attemptId(), "TASK_CANCELLED",
+        eventRepository.append(claimed.task().id(), claimed.attemptId(), EventType.TASK_CANCELLED,
                 TaskStatus.CANCEL_REQUESTED, TaskStatus.CANCELLED, null, now);
         attemptRepository.finish(claimed.attemptId(), "CANCELLED", null, null, now);
     }
@@ -155,10 +170,16 @@ public class TaskExecutionService {
     public void abandonForCrash(ClaimedTask claimed, String stepKey) {
         Instant now = clock.instant();
         taskRepository.forceExpireLeaseForCrash(claimed.task().id(), claimed.leaseGeneration(), now);
-        eventRepository.append(claimed.task().id(), claimed.attemptId(), "SIMULATED_CRASH",
+        eventRepository.append(claimed.task().id(), claimed.attemptId(), EventType.SIMULATED_CRASH,
                 TaskStatus.RUNNING, TaskStatus.RUNNING, stepDetail(stepKey), now);
-        attemptRepository.finish(claimed.attemptId(), "CRASHED", "SIMULATED_CRASH",
+        attemptRepository.finish(claimed.attemptId(), "CRASHED", ErrorCode.SIMULATED_CRASH.code(),
                 "Simulated worker crash after step checkpoint", now);
+    }
+
+    private boolean canTransitionTo(String taskId, TaskStatus target) {
+        return taskRepository.findById(taskId)
+                .map(task -> task.status().canTransitionTo(target))
+                .orElse(false);
     }
 
     private void enqueueOutbox(ClaimedTask claimed, String eventType, String resultJson, Instant now) {
