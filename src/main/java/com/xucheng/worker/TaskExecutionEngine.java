@@ -5,7 +5,7 @@ import com.xucheng.domain.ClaimedTask;
 import com.xucheng.domain.DemoOptions;
 import com.xucheng.domain.ErrorCode;
 import com.xucheng.domain.SimulatedCrashException;
-import com.xucheng.domain.StepRecord;
+
 import com.xucheng.domain.StepResult;
 import com.xucheng.domain.StepStatus;
 import com.xucheng.domain.TaskContext;
@@ -18,7 +18,7 @@ import com.xucheng.persistence.TaskRepository;
 import com.xucheng.persistence.TaskStepRepository;
 import com.xucheng.support.JsonSupport;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.util.ArrayList;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;

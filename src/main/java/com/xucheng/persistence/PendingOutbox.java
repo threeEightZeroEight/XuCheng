@@ -1,6 +1,5 @@
 package com.xucheng.persistence;
 
-import java.time.Instant;
 
 public record PendingOutbox(
         String id,

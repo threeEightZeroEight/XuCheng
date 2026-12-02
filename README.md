@@ -1,5 +1,7 @@
 # 续程（Xucheng）
 
+[![CI](https://github.com/threeEightZeroEight/XuCheng/actions/workflows/ci.yml/badge.svg)](https://github.com/threeEightZeroEight/XuCheng/actions/workflows/ci.yml)
+
 > 面向 Java 后端的长任务执行与恢复服务。任务先落库，再由后台 worker 认领执行；服务重启后按租约与检查点继续，不会丢任务、不会重复创建已完成任务，并能解释每一次失败。
 
 续程是一个**学习型项目**，用来演示持久化后台任务的核心执行语义（认领、租约、检查点、重试、恢复、幂等）。它**不是 Temporal 的替代品**，也不承诺通用的“恰好一次”执行。真实生产系统应评估成熟的 durable execution 引擎。
@@ -235,7 +237,9 @@ XUCHENG_TEST_DB_USER=xucheng XUCHENG_TEST_DB_PASSWORD=xucheng \
 mvn test
 ```
 
-覆盖点：状态机纯逻辑、指数退避、HMAC 签名与验签、游标编解码、处理器副作用幂等、幂等提交冲突、worker 认领互斥、执行检查点与去重、租约过期恢复与再次认领。
+`./mvnw verify` 会额外执行 Checkstyle 静态检查并生成 JaCoCo 覆盖率报告（`target/site/jacoco/index.html`），CI 也以该命令作为门禁。
+
+覆盖点：状态机纯逻辑、指数退避、HMAC 签名与验签、游标编解码、处理器副作用幂等、幂等提交冲突、worker 认领互斥（含多线程并发）、执行检查点与去重、租约竞争写回被拒、租约过期恢复与再次认领、outbox 投递失败重投/DEAD、REST API 契约。
 
 ## 12. 项目结构
 
