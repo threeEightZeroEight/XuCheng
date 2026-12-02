@@ -9,4 +9,6 @@ docs/
 *.log
 *.iml
 .DS_Store
-README.md
+README.mdweb/node_modules
+web/dist
+src/main/resources/static

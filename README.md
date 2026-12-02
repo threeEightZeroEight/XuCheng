@@ -31,6 +31,7 @@ AI 任务只是示例（`research_report` 工作流），运行时不依赖任�
 - Spring JDBC / `JdbcTemplate`，Flyway 管理表结构
 - Bean Validation、Spring Web、Spring Boot Actuator、Micrometer
 - springdoc-openapi（Swagger UI）
+- 前端控制台：React 18 + TypeScript + Vite（构建产物由 Spring Boot 托管）
 - JUnit 5 + Testcontainers（集成测试）
 
 > 为什么用 JDBC 而不是 ORM：队列认领需要显式掌握事务、行锁与 `SKIP LOCKED`，锁定与租约行为不应被不透明的 ORM 逻辑隐藏。
@@ -116,6 +117,16 @@ docker compose down               # 停止并移除容器（数据卷保留）
 
 - 默认 / `local`：开发与演示，`local` 额外开启故障注入与演示端点。
 - `prod`：生产模板（`application-prod.yml`），需显式提供 `DB_URL/DB_USER/DB_PASSWORD`，关闭故障注入、收敛 Actuator、仅保留 INFO 日志。
+
+### 3.3 前端控制台（React + TypeScript + Vite）
+
+前端源码位于 `web/`，是一个独立的 Vite 工程（赛博朋克风格的任务控制台）。
+
+- 开发（热更新）：先启动后端 `mvn spring-boot:run`，再 `cd web && npm install && npm run dev`，访问 <http://localhost:5173/>（Vite 已代理 `/api`、`/actuator` 到 8080）。
+- 生产构建并入 jar：`./scripts/build-frontend.sh`（构建并同步到 `src/main/resources/static/`）后 `mvn -DskipTests package`。
+- 或用 Docker 一键构建：`docker compose up --build`（镜像内自动完成前端构建并打入 jar）。
+
+> 构建产物 `src/main/resources/static/` 不入库；未构建前端时后端仍可正常提供 API，只是 `/` 无页面。
 
 ## 4. 提交、查询、取消任务
 
@@ -317,6 +328,8 @@ com.xucheng
 ├── observability   指标、traceId 关联
 └── support         JSON、游标等工具
 ```
+
+前端工程：`web/`（React 18 + TypeScript + Vite，构建产物输出到 `src/main/resources/static/`）。
 
 数据库表：`tasks`、`task_steps`、`task_attempts`、`task_events`、`outbox_events`、`simulated_reports`（模拟下游副作用）。
 
