@@ -2,8 +2,11 @@ package com.xucheng.api;
 
 import com.xucheng.api.dto.DocumentListResponse;
 import com.xucheng.api.dto.DocumentResponse;
+import com.xucheng.api.dto.ProcessResponse;
+import com.xucheng.application.DocumentProcessingService;
 import com.xucheng.application.DocumentService;
 import com.xucheng.domain.DocumentRecord;
+import com.xucheng.support.JsonSupport;
 import java.io.InputStream;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
@@ -24,9 +27,14 @@ import org.springframework.web.multipart.MultipartFile;
 public class DocumentController {
 
     private final DocumentService documentService;
+    private final DocumentProcessingService documentProcessingService;
+    private final JsonSupport json;
 
-    public DocumentController(DocumentService documentService) {
+    public DocumentController(DocumentService documentService,
+            DocumentProcessingService documentProcessingService, JsonSupport json) {
         this.documentService = documentService;
+        this.documentProcessingService = documentProcessingService;
+        this.json = json;
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -38,6 +46,13 @@ public class DocumentController {
         return result.created()
                 ? ResponseEntity.status(HttpStatus.CREATED).body(body)
                 : ResponseEntity.ok(body);
+    }
+
+    @PostMapping("/{documentId}/process")
+    public ResponseEntity<ProcessResponse> process(@PathVariable String documentId) {
+        var task = documentProcessingService.process(documentId);
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(new ProcessResponse(documentId, task.id(), task.status().name()));
     }
 
     @GetMapping
@@ -70,7 +85,8 @@ public class DocumentController {
     private DocumentResponse toResponse(DocumentRecord document) {
         return new DocumentResponse(
                 document.id(), document.originalFilename(), document.contentType(), document.sizeBytes(),
-                document.contentHash(), document.status().name(), document.taskId(), document.createdAt(),
+                document.contentHash(), document.status().name(), document.taskId(),
+                json.parse(document.resultJson()), document.createdAt(),
                 "/api/v1/documents/" + document.id() + "/content");
     }
 }

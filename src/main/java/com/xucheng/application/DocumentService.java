@@ -89,6 +89,18 @@ public class DocumentService {
         return fileStorage.load(document.storageKey());
     }
 
+    public void markProcessing(String documentId, String taskId) {
+        documentRepository.markProcessing(documentId, taskId, clock.instant());
+    }
+
+    public void markReady(String documentId, String resultJson) {
+        documentRepository.markReady(documentId, resultJson, clock.instant());
+    }
+
+    public void markFailed(String documentId, String errorCode, String errorMessage) {
+        documentRepository.markFailed(documentId, errorCode, errorMessage, clock.instant());
+    }
+
     public Page list(String tenantId, String cursor, Integer limit) {
         int pageSize = limit == null || limit < 1 ? DEFAULT_LIMIT : Math.min(limit, MAX_LIMIT);
         CursorCodec.Decoded decoded = cursorCodec.decode(cursor).orElse(null);

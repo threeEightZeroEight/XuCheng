@@ -10,6 +10,7 @@ public record DocumentResponse(
         String contentHash,
         String status,
         String taskId,
+        Object result,
         Instant createdAt,
         String downloadUrl) {
 }

@@ -61,6 +61,23 @@ public class DocumentRepository {
                 ROW_MAPPER, tenantId, limit);
     }
 
+    public int markProcessing(String id, String taskId, Instant now) {
+        return jdbc.update("UPDATE documents SET status='PROCESSING', task_id=?, updated_at=? WHERE id=?",
+                taskId, ts(now), id);
+    }
+
+    public int markReady(String id, String resultJson, Instant now) {
+        return jdbc.update("UPDATE documents SET status='READY', result_json=?, error_code=NULL, "
+                        + "error_message=NULL, updated_at=? WHERE id=?",
+                resultJson, ts(now), id);
+    }
+
+    public int markFailed(String id, String errorCode, String errorMessage, Instant now) {
+        return jdbc.update("UPDATE documents SET status='FAILED', error_code=?, error_message=?, updated_at=? "
+                        + "WHERE id=?",
+                errorCode, errorMessage, ts(now), id);
+    }
+
     private static DocumentRecord map(ResultSet rs, int rowNum) throws SQLException {
         return new DocumentRecord(
                 rs.getString("id"),
