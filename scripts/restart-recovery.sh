@@ -5,7 +5,7 @@
 #
 # Usage:
 #   ./scripts/restart-recovery.sh                 # uses localhost:3306 defaults
-#   DB_URL='jdbc:mysql://host:3306/xucheng?...' JAR=target/xucheng-0.1.0.jar ./scripts/restart-recovery.sh
+#   DB_URL='jdbc:mysql://host:3306/xucheng?...' JAR=target/xucheng-1.0.0.jar ./scripts/restart-recovery.sh
 #
 # Requires: curl, python3, a running MySQL and a built jar (mvn -DskipTests package).
 
@@ -13,7 +13,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:8080}"
 API="$BASE_URL/api/v1"
-JAR="${JAR:-target/xucheng-0.1.0.jar}"
+JAR="${JAR:-target/xucheng-1.0.0.jar}"
 DB_URL="${DB_URL:-jdbc:mysql://localhost:3306/xucheng?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}"
 DB_USER="${DB_USER:-xucheng}"
 DB_PASSWORD="${DB_PASSWORD:-xucheng}"

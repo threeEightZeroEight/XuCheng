@@ -30,7 +30,7 @@ RUN apt-get update \
     && useradd --system --gid app --home /app app
 
 WORKDIR /app
-COPY --from=build /workspace/target/xucheng-0.1.0.jar app.jar
+COPY --from=build /workspace/target/xucheng-1.0.0.jar app.jar
 
 USER app
 EXPOSE 8080

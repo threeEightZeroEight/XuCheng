@@ -13,7 +13,7 @@
 
     <groupId>com.xucheng</groupId>
     <artifactId>xucheng</artifactId>
-    <version>0.1.0</version>
+    <version>1.0.0</version>
     <name>xucheng</name>
     <description>Durable background task execution and recovery service</description>
 
