@@ -105,6 +105,8 @@ docker compose down               # 停止并移除容器（数据卷保留）
 
 应用容器以 `local` profile 启动并连接 compose 内的 `mysql` 服务，启动后访问 <http://localhost:8080/>。
 
+> 构建加速：后端编译直接使用 `maven` 基础镜像自带的 Maven（不再让 Wrapper 二次下载），依赖通过 `docker/maven-settings.xml` 走阿里云镜像，并启用 BuildKit 依赖缓存（`--mount=type=cache`）。首次构建仍需下载依赖，**后续构建会明显更快**。构建日志默认可见，若卡顿可直接观察下载进度。
+
 ### 3.2 环境变量与 Profile
 
 数据源通过环境变量注入，默认值适配本地开发：

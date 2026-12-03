@@ -4,21 +4,22 @@
 FROM node:20-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 COPY web/ ./
 RUN npm run build
 
 # ---- backend build ----
+# The maven image already ships Maven; use it directly (no wrapper re-download).
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-RUN ./mvnw -B -q -DskipTests dependency:go-offline
-
+COPY docker/maven-settings.xml /workspace/maven-settings.xml
+COPY pom.xml ./
 COPY src/ src/
 COPY --from=web /web/dist/ src/main/resources/static/
-RUN ./mvnw -B -q -Dmaven.test.skip=true package
+
+RUN --mount=type=cache,target=/root/.m2/repository \
+    mvn -B -s /workspace/maven-settings.xml -Dmaven.test.skip=true package
 
 # ---- runtime ----
 FROM eclipse-temurin:21-jre AS runtime
