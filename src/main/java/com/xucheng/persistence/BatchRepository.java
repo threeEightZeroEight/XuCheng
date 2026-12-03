@@ -59,6 +59,12 @@ public class BatchRepository {
                 BATCH_MAPPER, limit);
     }
 
+    public List<BatchRecord> findByTenant(String tenantId, int limit) {
+        return jdbc.query("SELECT " + BATCH_COLUMNS + " FROM batches WHERE tenant_id = ? "
+                        + "ORDER BY created_at DESC, id DESC LIMIT ?",
+                BATCH_MAPPER, tenantId, limit);
+    }
+
     public int setSummaryTask(String batchId, String summaryTaskId, Instant now) {
         return jdbc.update("UPDATE batches SET summary_task_id = ?, updated_at = ? "
                         + "WHERE id = ? AND summary_task_id IS NULL",

@@ -77,6 +77,12 @@ public class BatchService {
                 json.parse(batch.resultJson()), batch.createdAt());
     }
 
+    public List<BatchView> list(String tenantId, Integer limit) {
+        int pageSize = limit == null || limit < 1 ? 20 : Math.min(limit, 100);
+        String tenant = tenantId == null || tenantId.isBlank() ? DocumentService.DEFAULT_TENANT : tenantId.trim();
+        return batchRepository.findByTenant(tenant, pageSize).stream().map(batch -> view(batch.id())).toList();
+    }
+
     public Aggregate aggregate(String batchId) {
         List<BatchItemRecord> items = batchRepository.findItems(batchId);
         List<ItemView> views = new ArrayList<>();

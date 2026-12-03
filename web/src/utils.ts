@@ -8,6 +8,11 @@ export const STATUS_LABELS: Record<string, string> = {
   FAILED: '失败',
   CANCEL_REQUESTED: '取消中',
   CANCELLED: '已取消',
+  UPLOADED: '已上传',
+  PROCESSING: '处理中',
+  READY: '就绪',
+  COMPLETED: '已完成',
+  PARTIALLY_FAILED: '部分失败',
 };
 
 export const TERMINAL: TaskStatus[] = ['SUCCEEDED', 'FAILED', 'CANCELLED'];

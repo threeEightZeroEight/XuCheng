@@ -653,3 +653,225 @@ select:focus {
     min-height: 100vh;
   }
 }
+/* ---------- shell / sidebar ---------- */
+.shell {
+  flex: 1;
+  display: flex;
+  gap: 14px;
+  min-height: 0;
+}
+.sidebar {
+  width: 168px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-right: 1px solid var(--panel-border);
+  padding-right: 10px;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 13px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  text-align: left;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  transition: all 0.15s;
+}
+.nav-item:hover {
+  color: var(--text);
+}
+.nav-item.active {
+  color: var(--cyan);
+  border-color: var(--cyan);
+  background: rgba(0, 240, 255, 0.06);
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.2) inset;
+  text-shadow: 0 0 8px rgba(0, 240, 255, 0.6);
+}
+.nav-icon {
+  color: var(--magenta);
+}
+.sidebar-foot {
+  margin-top: auto;
+  font-size: 10px;
+  letter-spacing: 2px;
+  padding: 8px;
+}
+.content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+
+/* ---------- views ---------- */
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.view-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.view-head h2 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--cyan);
+  letter-spacing: 3px;
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.4);
+}
+.upload-btn {
+  cursor: pointer;
+}
+
+/* ---------- data tables ---------- */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.data-table th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 1px;
+  padding: 8px;
+  border-bottom: 1px solid var(--panel-border);
+}
+.data-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid rgba(29, 43, 68, 0.6);
+  vertical-align: middle;
+}
+.data-table tr:hover {
+  background: rgba(0, 240, 255, 0.04);
+}
+.row-actions {
+  display: flex;
+  gap: 8px;
+}
+.row-actions .btn {
+  padding: 5px 10px;
+}
+.ellipsis {
+  display: inline-block;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.empty {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 28px 0;
+  text-align: center;
+}
+
+/* ---------- batch create ---------- */
+.batch-create {
+  gap: 12px;
+}
+.doc-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 160px;
+  overflow: auto;
+}
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--panel-border);
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+  max-width: 260px;
+}
+.pick.on {
+  color: var(--cyan);
+  border-color: var(--cyan);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.3) inset;
+}
+.row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+/* ---------- settings ---------- */
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.settings-grid .panel {
+  gap: 10px;
+}
+.issued {
+  margin-top: 10px;
+  border: 1px dashed var(--panel-border);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.issued .key {
+  color: var(--green);
+  word-break: break-all;
+  text-shadow: 0 0 8px rgba(57, 255, 20, 0.4);
+}
+
+/* ---------- document / batch statuses ---------- */
+.st-UPLOADED {
+  color: var(--muted);
+}
+.st-PROCESSING {
+  color: var(--cyan);
+}
+.st-READY {
+  color: var(--green);
+}
+.st-COMPLETED {
+  color: var(--green);
+}
+.st-PARTIALLY_FAILED {
+  color: var(--amber);
+}
+
+@media (max-width: 900px) {
+  .shell {
+    flex-direction: column;
+  }
+  .sidebar {
+    width: auto;
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--panel-border);
+    padding: 0 0 8px;
+  }
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
+}

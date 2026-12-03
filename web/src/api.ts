@@ -72,6 +72,61 @@ export interface CreateTaskResponse {
   statusUrl: string;
 }
 
+export interface DocumentSummary {
+  documentId: string;
+  originalFilename: string;
+  contentType: string | null;
+  sizeBytes: number;
+  contentHash: string;
+  status: string;
+  taskId: string | null;
+  result: Record<string, unknown> | null;
+  createdAt: string;
+  downloadUrl: string;
+}
+
+export interface DocumentListResponse {
+  items: DocumentSummary[];
+  nextCursor: string | null;
+}
+
+export interface BatchItem {
+  documentId: string;
+  taskId: string;
+  taskStatus: string;
+  documentStatus: string;
+}
+
+export interface BatchSummary {
+  batchId: string;
+  name: string | null;
+  status: string;
+  total: number;
+  completed: number;
+  failed: number;
+  items: BatchItem[];
+  result: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface DlqRetryItem {
+  taskId: string;
+  status: string;
+  newTaskId: string | null;
+  reason: string | null;
+}
+
+export interface DlqRetryResponse {
+  results: DlqRetryItem[];
+  retried: number;
+  skipped: number;
+}
+
+export interface IssuedTenant {
+  tenantId: string;
+  apiKey: string;
+}
+
 export class ApiRequestError extends Error {
   code: string;
 
@@ -81,14 +136,16 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-  });
+function authHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {};
+  const apiKey = localStorage.getItem('xc_api_key');
+  const tenant = localStorage.getItem('xc_tenant');
+  if (apiKey) headers['X-API-Key'] = apiKey;
+  if (tenant) headers['X-Tenant'] = tenant;
+  return headers;
+}
+
+async function parse<T>(response: Response): Promise<T> {
   const text = await response.text();
   const data = text ? JSON.parse(text) : null;
   if (!response.ok) {
@@ -96,6 +153,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiRequestError(error.code ?? `HTTP_${response.status}`, error.message ?? 'Request failed');
   }
   return data as T;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+      ...(init?.headers ?? {}),
+    },
+  });
+  return parse<T>(response);
 }
 
 function query(params: Record<string, string | number | undefined | null>): string {
@@ -115,7 +184,7 @@ export const api = {
   },
 
   metricValue(name: string): Promise<number> {
-    return request<{ measurements: { statistic: string; value: number }[] }>(`/actuator/metrics/${name}`)
+    return request<{ measurements: { value: number }[] }>(`/actuator/metrics/${name}`)
       .then((body) => body.measurements?.[0]?.value ?? 0)
       .catch(() => 0);
   },
@@ -150,6 +219,58 @@ export const api = {
 
   retryTask(taskId: string): Promise<TaskDetail> {
     return request(`/api/v1/tasks/${taskId}/retry`, { method: 'POST' });
+  },
+
+  listDocuments(limit = 50): Promise<DocumentListResponse> {
+    return request(`/api/v1/documents${query({ limit })}`);
+  },
+
+  async uploadDocument(file: File): Promise<DocumentSummary> {
+    const form = new FormData();
+    form.append('file', file);
+    const response = await fetch('/api/v1/documents', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: form,
+    });
+    return parse<DocumentSummary>(response);
+  },
+
+  processDocument(documentId: string): Promise<{ documentId: string; taskId: string; status: string }> {
+    return request(`/api/v1/documents/${documentId}/process`, { method: 'POST' });
+  },
+
+  listBatches(limit = 50): Promise<BatchSummary[]> {
+    return request(`/api/v1/batches${query({ limit })}`);
+  },
+
+  createBatch(name: string, documentIds: string[]): Promise<BatchSummary> {
+    return request('/api/v1/batches', {
+      method: 'POST',
+      body: JSON.stringify({ name, documentIds }),
+    });
+  },
+
+  getBatch(batchId: string): Promise<BatchSummary> {
+    return request(`/api/v1/batches/${batchId}`);
+  },
+
+  listDlq(limit = 50): Promise<TaskListResponse> {
+    return request(`/api/v1/dlq${query({ limit })}`);
+  },
+
+  retryDlq(taskIds: string[]): Promise<DlqRetryResponse> {
+    return request('/api/v1/dlq/retry', {
+      method: 'POST',
+      body: JSON.stringify({ taskIds }),
+    });
+  },
+
+  createTenant(name: string): Promise<IssuedTenant> {
+    return request('/api/v1/admin/tenants', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    });
   },
 
   expireLease(taskId: string): Promise<unknown> {
