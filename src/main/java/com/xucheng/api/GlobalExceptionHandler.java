@@ -1,6 +1,7 @@
 package com.xucheng.api;
 
 import com.xucheng.api.dto.ApiError;
+import com.xucheng.application.exception.DocumentNotFoundException;
 import com.xucheng.application.exception.IdempotencyConflictException;
 import com.xucheng.application.exception.InvalidTaskRequestException;
 import com.xucheng.application.exception.TaskNotFoundException;
@@ -51,6 +52,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(TaskNotRetryableException.class)
     public ResponseEntity<ApiError> handleNotRetryable(TaskNotRetryableException e) {
         return error(HttpStatus.CONFLICT, ErrorCode.TASK_NOT_RETRYABLE, e.getMessage());
+    }
+
+    @ExceptionHandler(DocumentNotFoundException.class)
+    public ResponseEntity<ApiError> handleDocumentNotFound(DocumentNotFoundException e) {
+        return error(HttpStatus.NOT_FOUND, ErrorCode.DOCUMENT_NOT_FOUND, e.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

@@ -22,6 +22,10 @@ spring:
     default-property-inclusion: non_null
     serialization:
       write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 30MB
 
 management:
   endpoints:
@@ -64,6 +68,8 @@ xucheng:
       api-key: ${OPENAI_API_KEY:}
       model: ${OPENAI_MODEL:gpt-4o-mini}
       timeout: 30s
+  storage:
+    root: ${XUCHENG_STORAGE_ROOT:data/files}
   demo:
     allow-fault-injection: false
     webhook:

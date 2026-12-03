@@ -12,6 +12,7 @@ public class XuchengProperties {
     private final Task task = new Task();
     private final Demo demo = new Demo();
     private final Report report = new Report();
+    private final Storage storage = new Storage();
 
     public Worker getWorker() {
         return worker;
@@ -31,6 +32,10 @@ public class XuchengProperties {
 
     public Report getReport() {
         return report;
+    }
+
+    public Storage getStorage() {
+        return storage;
     }
 
     @PostConstruct
@@ -270,6 +275,18 @@ public class XuchengProperties {
 
         public void setTimeout(Duration timeout) {
             this.timeout = timeout;
+        }
+    }
+
+    public static class Storage {
+        private String root = "data/files";
+
+        public String getRoot() {
+            return root;
+        }
+
+        public void setRoot(String root) {
+            this.root = root;
         }
     }
 }
