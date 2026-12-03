@@ -1,0 +1,72 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 0,
+  "panels": [
+    {
+      "type": "stat",
+      "title": "排队 QUEUED",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" } } },
+      "targets": [ { "expr": "xucheng_tasks_queued", "refId": "A" } ]
+    },
+    {
+      "type": "stat",
+      "title": "运行 RUNNING",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "targets": [ { "expr": "xucheng_tasks_running", "refId": "A" } ]
+    },
+    {
+      "type": "stat",
+      "title": "成功 SUCCEEDED",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "targets": [ { "expr": "xucheng_tasks_succeeded", "refId": "A" } ]
+    },
+    {
+      "type": "stat",
+      "title": "失败 FAILED",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "targets": [ { "expr": "xucheng_tasks_failed", "refId": "A" } ]
+    },
+    {
+      "type": "timeseries",
+      "title": "任务状态趋势",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "targets": [
+        { "expr": "xucheng_tasks_queued", "legendFormat": "queued", "refId": "A" },
+        { "expr": "xucheng_tasks_running", "legendFormat": "running", "refId": "B" },
+        { "expr": "xucheng_tasks_succeeded", "legendFormat": "succeeded", "refId": "C" },
+        { "expr": "xucheng_tasks_failed", "legendFormat": "failed", "refId": "D" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "步骤耗时 p95 (s)",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 15 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(xucheng_step_duration_seconds_bucket[1m])) by (le, step))", "legendFormat": "{{step}}", "refId": "A" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Worker 并发",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 15 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "expr": "xucheng_worker_concurrency", "legendFormat": "concurrency", "refId": "A" } ]
+    }
+  ],
+  "schemaVersion": 39,
+  "title": "XuCheng Overview",
+  "uid": "xucheng-overview",
+  "version": 1
+}
