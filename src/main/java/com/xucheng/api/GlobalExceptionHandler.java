@@ -1,6 +1,7 @@
 package com.xucheng.api;
 
 import com.xucheng.api.dto.ApiError;
+import com.xucheng.application.exception.BatchNotFoundException;
 import com.xucheng.application.exception.DocumentNotFoundException;
 import com.xucheng.application.exception.IdempotencyConflictException;
 import com.xucheng.application.exception.InvalidTaskRequestException;
@@ -57,6 +58,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DocumentNotFoundException.class)
     public ResponseEntity<ApiError> handleDocumentNotFound(DocumentNotFoundException e) {
         return error(HttpStatus.NOT_FOUND, ErrorCode.DOCUMENT_NOT_FOUND, e.getMessage());
+    }
+
+    @ExceptionHandler(BatchNotFoundException.class)
+    public ResponseEntity<ApiError> handleBatchNotFound(BatchNotFoundException e) {
+        return error(HttpStatus.NOT_FOUND, ErrorCode.BATCH_NOT_FOUND, e.getMessage());
     }
 
     @ExceptionHandler(Exception.class)
