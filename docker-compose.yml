@@ -34,8 +34,11 @@ services:
       DB_URL: "jdbc:mysql://mysql:3306/xucheng?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
       DB_USER: xucheng
       DB_PASSWORD: xucheng
+      XUCHENG_STORAGE_ROOT: /app/data/files
     ports:
       - "8080:8080"
+    volumes:
+      - xucheng-app-data:/app/data
 
   prometheus:
     image: prom/prometheus:v2.54.1
@@ -66,3 +69,4 @@ services:
 
 volumes:
   xucheng-mysql-data:
+  xucheng-app-data:

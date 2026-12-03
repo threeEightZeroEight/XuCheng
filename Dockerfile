@@ -32,6 +32,9 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=build /workspace/target/xucheng-1.0.0.jar app.jar
 
+# Give the non-root runtime user a writable data directory for uploaded files.
+RUN mkdir -p /app/data/files && chown -R app:app /app
+
 USER app
 EXPOSE 8080
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=75"
