@@ -13,6 +13,7 @@ public class XuchengProperties {
     private final Demo demo = new Demo();
     private final Report report = new Report();
     private final Storage storage = new Storage();
+    private final Auth auth = new Auth();
 
     public Worker getWorker() {
         return worker;
@@ -36,6 +37,10 @@ public class XuchengProperties {
 
     public Storage getStorage() {
         return storage;
+    }
+
+    public Auth getAuth() {
+        return auth;
     }
 
     @PostConstruct
@@ -287,6 +292,36 @@ public class XuchengProperties {
 
         public void setRoot(String root) {
             this.root = root;
+        }
+    }
+
+    public static class Auth {
+        private boolean enabled = false;
+        private int rateLimitPerSecond = 0;
+        private String bootstrapApiKey = "";
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public int getRateLimitPerSecond() {
+            return rateLimitPerSecond;
+        }
+
+        public void setRateLimitPerSecond(int rateLimitPerSecond) {
+            this.rateLimitPerSecond = rateLimitPerSecond;
+        }
+
+        public String getBootstrapApiKey() {
+            return bootstrapApiKey;
+        }
+
+        public void setBootstrapApiKey(String bootstrapApiKey) {
+            this.bootstrapApiKey = bootstrapApiKey;
         }
     }
 }

@@ -70,6 +70,10 @@ xucheng:
       timeout: 30s
   storage:
     root: ${XUCHENG_STORAGE_ROOT:data/files}
+  auth:
+    enabled: ${AUTH_ENABLED:false}
+    rate-limit-per-second: ${AUTH_RATE_LIMIT:0}
+    bootstrap-api-key: ${AUTH_BOOTSTRAP_KEY:}
   demo:
     allow-fault-injection: false
     webhook:

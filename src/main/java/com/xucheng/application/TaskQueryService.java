@@ -44,11 +44,12 @@ public class TaskQueryService {
         return stepRepository.findByTask(taskId);
     }
 
-    public TaskPage list(String statusFilter, String cursor, Integer limit) {
+    public TaskPage list(String tenantId, String statusFilter, String cursor, Integer limit) {
         int pageSize = normalizeLimit(limit);
         TaskStatus status = parseStatus(statusFilter);
         CursorCodec.Decoded decoded = cursorCodec.decode(cursor).orElse(null);
         List<TaskRecord> rows = taskRepository.findPage(
+                tenantId,
                 status == null ? null : status.name(),
                 decoded == null ? null : decoded.timestamp(),
                 decoded == null ? null : decoded.id(),

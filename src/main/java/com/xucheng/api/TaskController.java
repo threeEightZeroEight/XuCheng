@@ -18,6 +18,7 @@ import com.xucheng.application.dto.TaskPage;
 import com.xucheng.domain.StepRecord;
 import com.xucheng.domain.TaskEventRecord;
 import com.xucheng.domain.TaskRecord;
+import com.xucheng.security.TenantContext;
 import com.xucheng.support.JsonSupport;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -64,7 +65,7 @@ public class TaskController {
                 options == null ? null : options.priority(),
                 options == null ? null : options.demo(),
                 idempotencyKey,
-                "local");
+                TenantContext.current());
         SubmitResult result = submissionService.submit(command);
         String statusUrl = statusUrl(result.task().id());
         CreateTaskResponse body = new CreateTaskResponse(
@@ -85,7 +86,7 @@ public class TaskController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) Integer limit) {
-        TaskPage page = queryService.list(status, cursor, limit);
+        TaskPage page = queryService.list(TenantContext.current(), status, cursor, limit);
         List<TaskSummary> items = page.items().stream().map(this::toSummary).toList();
         return new TaskListResponse(items, page.nextCursor());
     }

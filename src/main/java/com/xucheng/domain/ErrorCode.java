@@ -6,6 +6,8 @@ package com.xucheng.domain;
  */
 public enum ErrorCode {
     VALIDATION_ERROR,
+    UNAUTHORIZED,
+    RATE_LIMITED,
     IDEMPOTENCY_KEY_REUSED,
     TASK_NOT_FOUND,
     TASK_NOT_RETRYABLE,

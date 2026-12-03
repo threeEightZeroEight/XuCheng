@@ -8,6 +8,7 @@ import com.xucheng.domain.TaskStatus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -176,26 +177,26 @@ public class TaskRepository {
         return count == null ? 0 : count;
     }
 
-    public List<TaskRecord> findPage(String status, Instant cursorCreatedAt, String cursorId, int limit) {
-        if (status != null && cursorCreatedAt != null) {
-            return jdbc.query("SELECT " + COLUMNS + " FROM tasks WHERE status=? AND "
-                            + "(created_at < ? OR (created_at = ? AND id < ?)) "
-                            + "ORDER BY created_at DESC, id DESC LIMIT ?",
-                    ROW_MAPPER, status, ts(cursorCreatedAt), ts(cursorCreatedAt), cursorId, limit);
+    public List<TaskRecord> findPage(String scope, String status, Instant cursorCreatedAt, String cursorId, int limit) {
+        StringBuilder sql = new StringBuilder("SELECT " + COLUMNS + " FROM tasks WHERE 1=1");
+        List<Object> args = new ArrayList<>();
+        if (scope != null) {
+            sql.append(" AND client_scope = ?");
+            args.add(scope);
         }
         if (status != null) {
-            return jdbc.query("SELECT " + COLUMNS + " FROM tasks WHERE status=? "
-                            + "ORDER BY created_at DESC, id DESC LIMIT ?",
-                    ROW_MAPPER, status, limit);
+            sql.append(" AND status = ?");
+            args.add(status);
         }
         if (cursorCreatedAt != null) {
-            return jdbc.query("SELECT " + COLUMNS + " FROM tasks WHERE "
-                            + "(created_at < ? OR (created_at = ? AND id < ?)) "
-                            + "ORDER BY created_at DESC, id DESC LIMIT ?",
-                    ROW_MAPPER, ts(cursorCreatedAt), ts(cursorCreatedAt), cursorId, limit);
+            sql.append(" AND (created_at < ? OR (created_at = ? AND id < ?))");
+            args.add(ts(cursorCreatedAt));
+            args.add(ts(cursorCreatedAt));
+            args.add(cursorId);
         }
-        return jdbc.query("SELECT " + COLUMNS + " FROM tasks ORDER BY created_at DESC, id DESC LIMIT ?",
-                ROW_MAPPER, limit);
+        sql.append(" ORDER BY created_at DESC, id DESC LIMIT ?");
+        args.add(limit);
+        return jdbc.query(sql.toString(), ROW_MAPPER, args.toArray());
     }
 
     private static TaskRecord mapTask(ResultSet rs, int rowNum) throws SQLException {
