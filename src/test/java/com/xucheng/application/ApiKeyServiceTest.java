@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.xucheng.config.XuchengProperties;
 import com.xucheng.persistence.ApiKeyRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -24,7 +25,7 @@ class ApiKeyServiceTest {
     @Test
     void issuedKeyResolvesToTenantAndStoresOnlyHash() {
         ApiKeyRepository repository = mock(ApiKeyRepository.class);
-        ApiKeyService service = new ApiKeyService(repository, clock);
+        ApiKeyService service = new ApiKeyService(repository, clock, new XuchengProperties());
 
         ApiKeyService.Issued issued = service.createTenant("acme");
         assertTrue(issued.apiKey().startsWith("xk_"));

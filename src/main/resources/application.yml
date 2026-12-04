@@ -70,10 +70,16 @@ xucheng:
       timeout: 30s
   storage:
     root: ${XUCHENG_STORAGE_ROOT:data/files}
+    max-bytes: ${XUCHENG_STORAGE_MAX_BYTES:26214400}
+    allowed-extensions: txt,md,markdown,csv,json,log
   auth:
     enabled: ${AUTH_ENABLED:false}
     rate-limit-per-second: ${AUTH_RATE_LIMIT:0}
     bootstrap-api-key: ${AUTH_BOOTSTRAP_KEY:}
+    key-pepper: ${AUTH_KEY_PEPPER:}
+    admin-token: ${AUTH_ADMIN_TOKEN:}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
   demo:
     allow-fault-injection: false
     webhook:

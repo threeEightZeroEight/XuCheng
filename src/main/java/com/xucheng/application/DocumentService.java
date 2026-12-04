@@ -6,6 +6,7 @@ import com.xucheng.domain.DocumentRecord;
 import com.xucheng.domain.DocumentStatus;
 import com.xucheng.persistence.DocumentRepository;
 import com.xucheng.storage.FileStorage;
+import com.xucheng.config.XuchengProperties;
 import com.xucheng.support.CursorCodec;
 import java.io.InputStream;
 
@@ -31,13 +32,15 @@ public class DocumentService {
     private final FileStorage fileStorage;
     private final CursorCodec cursorCodec;
     private final Clock clock;
+    private final XuchengProperties properties;
 
     public DocumentService(DocumentRepository documentRepository, FileStorage fileStorage,
-            CursorCodec cursorCodec, Clock clock) {
+            CursorCodec cursorCodec, Clock clock, XuchengProperties properties) {
         this.documentRepository = documentRepository;
         this.fileStorage = fileStorage;
         this.cursorCodec = cursorCodec;
         this.clock = clock;
+        this.properties = properties;
     }
 
     public record UploadResult(boolean created, DocumentRecord document) {
@@ -54,6 +57,7 @@ public class DocumentService {
         } catch (Exception e) {
             throw new InvalidTaskRequestException("failed to read uploaded file: " + e.getMessage());
         }
+        validateUpload(file.getOriginalFilename(), bytes.length);
         String contentHash = sha256Hex(bytes);
 
         Optional<DocumentRecord> existing = documentRepository.findByTenantAndHash(tenant, contentHash);
@@ -123,6 +127,24 @@ public class DocumentService {
 
     private String normalizeTenant(String tenantId) {
         return tenantId == null || tenantId.isBlank() ? DEFAULT_TENANT : tenantId.trim();
+    }
+
+    private void validateUpload(String filename, long size) {
+        if (size > properties.getStorage().getMaxBytes()) {
+            throw new InvalidTaskRequestException(
+                    "file exceeds max size of " + properties.getStorage().getMaxBytes() + " bytes");
+        }
+        List<String> allowed = properties.getStorage().getAllowedExtensions();
+        if (allowed == null || allowed.isEmpty()) {
+            return;
+        }
+        String ext = extensionOf(filename).replaceFirst("^\\.", "");
+        boolean accepted = !ext.isEmpty() && allowed.stream().anyMatch(a -> a.equalsIgnoreCase(ext));
+        if (!accepted) {
+            throw new InvalidTaskRequestException(
+                    "unsupported file extension: " + (ext.isEmpty() ? "(none)" : ext)
+                            + "; allowed: " + String.join(",", allowed));
+        }
     }
 
     private String safeFilename(String name) {

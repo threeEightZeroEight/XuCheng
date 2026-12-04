@@ -2,6 +2,8 @@ package com.xucheng.config;
 
 import jakarta.annotation.PostConstruct;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "xucheng")
@@ -14,6 +16,7 @@ public class XuchengProperties {
     private final Report report = new Report();
     private final Storage storage = new Storage();
     private final Auth auth = new Auth();
+    private final Cors cors = new Cors();
 
     public Worker getWorker() {
         return worker;
@@ -43,6 +46,10 @@ public class XuchengProperties {
         return auth;
     }
 
+    public Cors getCors() {
+        return cors;
+    }
+
     @PostConstruct
     void validate() {
         if (worker.getConcurrency() < 1) {
@@ -60,6 +67,14 @@ public class XuchengProperties {
         }
         if (task.getMaxPayloadBytes() < 1) {
             throw new IllegalStateException("xucheng.task.max-payload-bytes must be >= 1");
+        }
+        ensureHttpUrl("xucheng.demo.webhook.url", demo.getWebhook().getUrl());
+        ensureHttpUrl("xucheng.report.openai.base-url", report.getOpenai().getBaseUrl());
+    }
+
+    private void ensureHttpUrl(String name, String url) {
+        if (url != null && !url.isBlank() && !(url.startsWith("http://") || url.startsWith("https://"))) {
+            throw new IllegalStateException(name + " must be an http(s) URL");
         }
     }
 
@@ -285,6 +300,8 @@ public class XuchengProperties {
 
     public static class Storage {
         private String root = "data/files";
+        private long maxBytes = 26214400L;
+        private List<String> allowedExtensions = new ArrayList<>(List.of("txt", "md", "markdown", "csv", "json", "log"));
 
         public String getRoot() {
             return root;
@@ -293,12 +310,30 @@ public class XuchengProperties {
         public void setRoot(String root) {
             this.root = root;
         }
+
+        public long getMaxBytes() {
+            return maxBytes;
+        }
+
+        public void setMaxBytes(long maxBytes) {
+            this.maxBytes = maxBytes;
+        }
+
+        public List<String> getAllowedExtensions() {
+            return allowedExtensions;
+        }
+
+        public void setAllowedExtensions(List<String> allowedExtensions) {
+            this.allowedExtensions = allowedExtensions;
+        }
     }
 
     public static class Auth {
         private boolean enabled = false;
         private int rateLimitPerSecond = 0;
         private String bootstrapApiKey = "";
+        private String keyPepper = "";
+        private String adminToken = "";
 
         public boolean isEnabled() {
             return enabled;
@@ -322,6 +357,34 @@ public class XuchengProperties {
 
         public void setBootstrapApiKey(String bootstrapApiKey) {
             this.bootstrapApiKey = bootstrapApiKey;
+        }
+
+        public String getKeyPepper() {
+            return keyPepper;
+        }
+
+        public void setKeyPepper(String keyPepper) {
+            this.keyPepper = keyPepper;
+        }
+
+        public String getAdminToken() {
+            return adminToken;
+        }
+
+        public void setAdminToken(String adminToken) {
+            this.adminToken = adminToken;
+        }
+    }
+
+    public static class Cors {
+        private List<String> allowedOrigins = new ArrayList<>();
+
+        public List<String> getAllowedOrigins() {
+            return allowedOrigins;
+        }
+
+        public void setAllowedOrigins(List<String> allowedOrigins) {
+            this.allowedOrigins = allowedOrigins;
         }
     }
 }

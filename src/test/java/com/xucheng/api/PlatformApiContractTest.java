@@ -151,6 +151,15 @@ class PlatformApiContractTest {
                 .andExpect(jsonPath("$.apiKey").exists());
     }
 
+    @Test
+    void uploadRejectsUnsupportedExtension() throws Exception {
+        byte[] content = "binary".getBytes(StandardCharsets.UTF_8);
+        mockMvc.perform(multipart("/api/v1/documents")
+                        .file(new MockMultipartFile("file", "evil.exe", "application/octet-stream", content)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
     private String uploadDocument() throws Exception {
         byte[] content = "platform contract document".getBytes(StandardCharsets.UTF_8);
         MvcResult result = mockMvc.perform(multipart("/api/v1/documents")
