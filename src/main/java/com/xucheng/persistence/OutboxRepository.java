@@ -1,5 +1,6 @@
 package com.xucheng.persistence;
 
+import static com.xucheng.persistence.SqlTypes.instant;
 import static com.xucheng.persistence.SqlTypes.ts;
 
 import java.time.Instant;
@@ -61,5 +62,31 @@ public class OutboxRepository {
         jdbc.update("UPDATE outbox_events SET status=?, attempt_count=?, available_at=?, last_error=?, "
                         + "locked_by=NULL, lease_expires_at=NULL WHERE id=?",
                 status, newAttemptCount, ts(availableAt), lastError, id);
+    }
+
+    public long countByStatus(String status) {
+        Long count = jdbc.queryForObject("SELECT COUNT(*) FROM outbox_events WHERE status = ?",
+                Long.class, status);
+        return count == null ? 0 : count;
+    }
+
+    public List<OutboxAdminRecord> findPageByStatus(String status, int limit) {
+        return jdbc.query("SELECT id, aggregate_id, event_type, status, attempt_count, available_at, last_error "
+                        + "FROM outbox_events WHERE status = ? ORDER BY created_at DESC LIMIT ?",
+                (rs, rowNum) -> new OutboxAdminRecord(
+                        rs.getString("id"),
+                        rs.getString("aggregate_id"),
+                        rs.getString("event_type"),
+                        rs.getString("status"),
+                        rs.getInt("attempt_count"),
+                        instant(rs, "available_at"),
+                        rs.getString("last_error")),
+                status, limit);
+    }
+
+    public int redeliver(String id, Instant now) {
+        return jdbc.update("UPDATE outbox_events SET status='PENDING', available_at=?, locked_by=NULL, "
+                        + "lease_expires_at=NULL, last_error=NULL WHERE id = ? AND status='DEAD'",
+                ts(now), id);
     }
 }

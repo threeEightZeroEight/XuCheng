@@ -1,0 +1,34 @@
+groups:
+  - name: xucheng
+    rules:
+      - alert: XuchengQueueBacklog
+        expr: xucheng_tasks_queued > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "任务排队积压 ({{ $value }})"
+
+      - alert: XuchengHighFailureRate
+        expr: increase(xucheng_tasks_failed[5m]) > 0.2 * clamp_min(increase(xucheng_tasks_succeeded[5m]) + increase(xucheng_tasks_failed[5m]), 1)
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "任务失败率偏高"
+
+      - alert: XuchengWorkerStalled
+        expr: (xucheng_tasks_running > 0) and (increase(xucheng_step_duration_seconds_count[10m]) == 0)
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "存在 RUNNING 任务但 10 分钟无步骤执行，疑似 worker 卡死"
+
+      - alert: XuchengOutboxDead
+        expr: xucheng_outbox_dead > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "存在进入 DEAD 的 outbox 事件，需人工重投"

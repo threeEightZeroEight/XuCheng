@@ -160,6 +160,15 @@ class PlatformApiContractTest {
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }
 
+    @Test
+    void outboxEndpointsExposeDeadQueue() throws Exception {
+        mockMvc.perform(get("/api/v1/outbox"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+        mockMvc.perform(post("/api/v1/outbox/does-not-exist/redeliver"))
+                .andExpect(status().isNotFound());
+    }
+
     private String uploadDocument() throws Exception {
         byte[] content = "platform contract document".getBytes(StandardCharsets.UTF_8);
         MvcResult result = mockMvc.perform(multipart("/api/v1/documents")

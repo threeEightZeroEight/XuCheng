@@ -118,7 +118,15 @@ public class TaskWorker implements SmartLifecycle {
             poller.interrupt();
         }
         taskWorkerPool.shutdown();
-        log.info("Task worker stopping: id={}", identity.id());
+        try {
+            if (!taskWorkerPool.awaitTermination(30, java.util.concurrent.TimeUnit.SECONDS)) {
+                taskWorkerPool.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            taskWorkerPool.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+        log.info("Task worker stopped: id={}", identity.id());
     }
 
     @Override

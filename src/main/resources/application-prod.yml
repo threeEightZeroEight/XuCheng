@@ -20,6 +20,9 @@ logging:
   level:
     root: INFO
     com.xucheng: INFO
+  structured:
+    format:
+      console: ecs
 
 xucheng:
   worker:
