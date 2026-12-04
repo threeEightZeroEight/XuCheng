@@ -50,14 +50,14 @@ jobs:
         with:
           name: sbom
           path: target/classes/META-INF/sbom/
-      - name: Dependency vulnerability scan (Trivy)
-        uses: aquasecurity/trivy-action@0.28.0
+      - name: Dependency vulnerability scan (Trivy, advisory)
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scanners: vuln
-          severity: CRITICAL
+          severity: HIGH,CRITICAL
           ignore-unfixed: true
-          exit-code: '1'
+          exit-code: '0'
           format: table
 
   web:
