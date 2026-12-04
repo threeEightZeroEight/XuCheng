@@ -100,6 +100,13 @@ flowchart LR
 | 管理 | `POST /api/v1/admin/tenants` | 创建租户并签发 API Key |
 | 运维 | `/actuator/health` · `/actuator/prometheus` · `/swagger-ui.html` | 健康、指标、OpenAPI |
 
+## 文档
+
+- [API 使用指南](API.md)（curl 示例：任务 / 文档 / 批次 / DLQ / Outbox / SSE）
+- [错误码目录](ERRORS.md)
+- [架构决策记录 ADR](adr/README.md)
+- [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md)
+
 ## 数据模型
 
 `tasks` · `task_steps` · `task_attempts` · `task_events` · `outbox_events` · `documents` · `batches` · `batch_items` · `tenants` · `api_keys` · `simulated_reports`（模拟可去重的下游副作用），由 Flyway 管理迁移（`V1`–`V7`）。
@@ -112,8 +119,9 @@ flowchart LR
 | retry | `base-delay` / `max-delay` / `default-max-attempts` / `jitter-ratio` | 1s / 60s / 3 / 0.2 |
 | task | `max-payload-bytes` / `max-runtime` | 64KB / 10m |
 | report | `generator`(fake/openai) / `openai.*`(key 走 `OPENAI_API_KEY`) | fake / — |
-| storage | `root`（`XUCHENG_STORAGE_ROOT`） | `data/files` |
-| auth | `enabled`(`AUTH_ENABLED`) / `rate-limit-per-second` / `bootstrap-api-key` | false / 0 / 空 |
+| storage | `root`(`XUCHENG_STORAGE_ROOT`) / `max-bytes` / `allowed-extensions` | `data/files` / 25MB / txt,md,… |
+| auth | `enabled`(`AUTH_ENABLED`) / `rate-limit-per-second` / `bootstrap-api-key` / `key-pepper`(`AUTH_KEY_PEPPER`) / `admin-token`(`AUTH_ADMIN_TOKEN`) | false / 0 / 空 / 空 / 空 |
+| cors | `allowed-origins`(`CORS_ALLOWED_ORIGINS`，默认空=仅同源) | 空 |
 
 数据源：`DB_URL` / `DB_USER` / `DB_PASSWORD`。生产模板见 `application-prod.yml`（关闭故障注入、收敛 Actuator）。
 

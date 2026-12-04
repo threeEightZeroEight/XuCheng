@@ -2,6 +2,23 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## Unreleased — 成熟度加固
+
+### 测试与门禁
+- CI 覆盖率门禁（JaCoCo 行覆盖 ≥60%，`-Pci`）；平台 API 契约测试（文档/批次/DLQ/Admin）与鉴权开启 E2E；前端 Playwright e2e。
+
+### 安全
+- API Key 改为 HMAC-SHA256 + 服务端 pepper；上传扩展名/大小校验；CORS 白名单；Admin token；Webhook/模型 URL scheme 校验。
+
+### 可运维
+- DEAD outbox 查看与重投接口、`xucheng.outbox.dead` 指标；Prometheus 告警规则集；生产/容器 ECS 结构化日志；Worker 优雅停机排空。
+
+### 工程
+- CycloneDX SBOM、Trivy 依赖扫描、CI 构建 Docker 镜像、tag 自动 Release。
+
+### 文档
+- 新增 API 使用指南、错误码目录、ADR；前端哈希路由（可深链/刷新保持视图）与错误边界。
+
 ## v1.0.0 — 2026-12-03
 
 首个完整版本：从"持久化任务引擎"演进为"文档智能处理平台"。

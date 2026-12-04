@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { BatchesView } from './views/BatchesView';
 import { DlqView } from './views/DlqView';
 import { DocumentsView } from './views/DocumentsView';
@@ -7,6 +8,8 @@ import { OverviewView } from './views/OverviewView';
 import { SettingsView } from './views/SettingsView';
 
 type ViewKey = 'overview' | 'documents' | 'batches' | 'dlq' | 'settings';
+
+const VIEWS: ViewKey[] = ['overview', 'documents', 'batches', 'dlq', 'settings'];
 
 const NAV: { key: ViewKey; label: string; icon: string }[] = [
   { key: 'overview', label: '概览', icon: '◈' },
@@ -16,6 +19,11 @@ const NAV: { key: ViewKey; label: string; icon: string }[] = [
   { key: 'settings', label: '设置', icon: '⚙' },
 ];
 
+function viewFromHash(): ViewKey {
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  return (VIEWS as string[]).includes(raw) ? (raw as ViewKey) : 'overview';
+}
+
 interface Toast {
   id: number;
   message: string;
@@ -23,7 +31,7 @@ interface Toast {
 }
 
 export default function App() {
-  const [view, setView] = useState<ViewKey>('overview');
+  const [view, setView] = useState<ViewKey>(() => viewFromHash());
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [health, setHealth] = useState<'up' | 'down' | 'unknown'>('unknown');
   const [now, setNow] = useState(() => new Date());
@@ -32,6 +40,12 @@ export default function App() {
     const id = Date.now() + Math.random();
     setToasts((prev) => [...prev, { id, message, tone }]);
     window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 3600);
+  }, []);
+
+  useEffect(() => {
+    const onHash = () => setView(viewFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
   useEffect(() => {
@@ -52,6 +66,11 @@ export default function App() {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  function navigate(key: ViewKey) {
+    setView(key);
+    window.location.hash = `/${key}`;
+  }
 
   return (
     <div className="app">
@@ -75,7 +94,7 @@ export default function App() {
             <button
               key={item.key}
               className={`nav-item ${view === item.key ? 'active' : ''}`}
-              onClick={() => setView(item.key)}
+              onClick={() => navigate(item.key)}
             >
               <span className="nav-icon">{item.icon}</span>
               {item.label}
@@ -85,11 +104,13 @@ export default function App() {
         </nav>
 
         <main className="content">
-          {view === 'overview' && <OverviewView onToast={pushToast} />}
-          {view === 'documents' && <DocumentsView onToast={pushToast} />}
-          {view === 'batches' && <BatchesView onToast={pushToast} />}
-          {view === 'dlq' && <DlqView onToast={pushToast} />}
-          {view === 'settings' && <SettingsView onToast={pushToast} />}
+          <ErrorBoundary key={view}>
+            {view === 'overview' && <OverviewView onToast={pushToast} />}
+            {view === 'documents' && <DocumentsView onToast={pushToast} />}
+            {view === 'batches' && <BatchesView onToast={pushToast} />}
+            {view === 'dlq' && <DlqView onToast={pushToast} />}
+            {view === 'settings' && <SettingsView onToast={pushToast} />}
+          </ErrorBoundary>
         </main>
       </div>
 
