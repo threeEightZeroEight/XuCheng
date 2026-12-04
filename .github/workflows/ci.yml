@@ -41,7 +41,7 @@ jobs:
           XUCHENG_TEST_DB_URL: "jdbc:mysql://127.0.0.1:3306/xucheng_test?useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
           XUCHENG_TEST_DB_USER: xucheng
           XUCHENG_TEST_DB_PASSWORD: xucheng
-        run: ./mvnw -B verify
+        run: ./mvnw -B -Pci verify
 
       - name: Upload JaCoCo coverage report
         if: always()
